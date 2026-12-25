@@ -7,6 +7,11 @@ This folder is a **100% offline-ready Progressive Web App (PWA)** with zero exte
 - Solid white dropdown menus and modals
 - Checkbox player/unit trait editor with **Clear all**, **Show all trait effects**, and **↺ Defaults**
 - Built-in **Light / Dark theme toggle**, Android **Install App** button, and **one-tap update banner**
+- Direct link to the **[Full 12-Page Rulebook (PDF)](./PIGSKIN_Football_with_Dice.pdf)** inside the **Quick Rules** tab
+
+## Quick Links
+- **Live Android App:** https://kdcogar.github.io/pigskin-football-dice/
+- **Full Rulebook (PDF):** https://kdcogar.github.io/pigskin-football-dice/PIGSKIN_Football_with_Dice.pdf
 
 ---
 
