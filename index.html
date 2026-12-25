@@ -221,18 +221,18 @@
       "AFC East", "AFC North", "AFC South", "AFC West",
       "NFC East", "NFC North", "NFC South", "NFC West",
     ];
-    function renderTeamOptions() {
+    function renderTeamOptions(selectedId = "") {
       let html = "";
       for (const div of DIV_ORDER) {
         const list = PRESET_TEAMS.filter(p => p.div === div);
         if (!list.length) continue;
         html += `<optgroup label="${esc(div)}">`;
-        html += list.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.abbr)})</option>`).join("");
+        html += list.map(p => `<option value="${esc(p.id)}" ${p.id === selectedId ? "selected" : ""}>${esc(p.name)} (${esc(p.abbr)})</option>`).join("");
         html += `</optgroup>`;
       }
       if (customTeams.length) {
         html += `<optgroup label="Saved Custom Teams">`;
-        html += customTeams.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.abbr)})</option>`).join("");
+        html += customTeams.map(p => `<option value="${esc(p.id)}" ${p.id === selectedId ? "selected" : ""}>${esc(p.name)} (${esc(p.abbr)})</option>`).join("");
         html += `</optgroup>`;
       }
       return html;
@@ -286,9 +286,12 @@
       };
     }
 
-    function createInitialState(awayTeam, homeTeam) {
+    const TICKS_PER_Q_OPTIONS = [10, 15, 20, 25];
+
+    function createInitialState(awayTeam, homeTeam, regTicksPerQ = 25) {
       const stats = [makeEmptyStats(), makeEmptyStats()];
       stats[0].drives = 1;
+      const tq = TICKS_PER_Q_OPTIONS.includes(regTicksPerQ) ? regTicksPerQ : 25;
       return {
         version: 1,
         activeTab: "play",
@@ -306,7 +309,8 @@
         timeouts: [3, 3], // per half
         quarter: 1, // 1..4, 5 = OT
         ticksUsed: 0, // 0..ticksPerQ
-        ticksPerQ: 25,
+        ticksPerQ: tq,
+        regTicksPerQ: tq,
         twoMinShown: { 2: false, 4: false },
         weather: "clear",
         off: 0, // 0 = away, 1 = home
@@ -348,6 +352,10 @@
         const parsed = JSON.parse(saved);
         if (parsed && parsed.teams && parsed.teams.length === 2) {
           state = parsed;
+          if (!TICKS_PER_Q_OPTIONS.includes(state.regTicksPerQ)) {
+            state.regTicksPerQ = (state.quarter <= 4 && TICKS_PER_Q_OPTIONS.includes(state.ticksPerQ)) ? state.ticksPerQ : 25;
+          }
+          if (!state.ticksPerQ) state.ticksPerQ = state.quarter === 5 ? 10 : state.regTicksPerQ;
         }
       }
     } catch {}
@@ -649,17 +657,18 @@
     }
 
     function handleEndOfQuarter() {
+      const regTq = state.regTicksPerQ || 25;
       if (state.quarter === 1) {
         state.quarter = 2;
         state.ticksUsed = 0;
-        addLog("END OF Q1 → Start of Q2 (25 ticks).", "flag", "Q2");
+        addLog(`END OF Q1 → Start of Q2 (${regTq} ticks).`, "flag", "Q2");
       } else if (state.quarter === 2) {
         state.phase = "HALFTIME";
         addLog(`HALFTIME — ${state.teams[0].abbr} ${state.score[0]}, ${state.teams[1].abbr} ${state.score[1]}.`, "flag", "HALF");
       } else if (state.quarter === 3) {
         state.quarter = 4;
         state.ticksUsed = 0;
-        addLog("END OF Q3 → Start of Q4 (25 ticks).", "flag", "Q4");
+        addLog(`END OF Q3 → Start of Q4 (${regTq} ticks).`, "flag", "Q4");
       } else if (state.quarter === 4) {
         if (state.score[0] === state.score[1]) {
           state.phase = "OT_INTRO";
@@ -679,7 +688,7 @@
       pushHistory();
       state.quarter = 3;
       state.ticksUsed = 0;
-      state.ticksPerQ = 25;
+      state.ticksPerQ = state.regTicksPerQ || 25;
       state.timeouts = [3, 3];
       state.kickTeam = state.openingReceiver; // Q1 receiver kicks off Q3
       state.off = 1 - state.kickTeam;
@@ -1753,7 +1762,13 @@
                 </button>
               `).join("")}
             </nav>
-            <div class="flex items-center gap-3 text-xs num" style="color: var(--muted-foreground);">
+            <div class="flex flex-wrap items-center gap-2.5 text-xs num" style="color: var(--muted-foreground);">
+              <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                <span class="font-semibold" style="color: var(--foreground);">Ticks/Q</span>
+                <select id="ticks-per-q-select" class="form-select text-xs font-semibold" style="padding: 2px 6px;" title="Regulation ticks per quarter (10–25)">
+                  ${TICKS_PER_Q_OPTIONS.map(n => `<option value="${n}" ${(state.regTicksPerQ || 25) === n ? "selected" : ""}>${n}</option>`).join("")}
+                </select>
+              </label>
               <label class="flex items-center gap-1.5 cursor-pointer select-none">
                 <input type="checkbox" id="toggle-hfa" ${state.homeFieldAdv ? "checked" : ""} />
                 <span>Home Field (+2 Q4)</span>
@@ -2243,6 +2258,7 @@
       const t = state.teams[idx];
       const allPresets = [...PRESET_TEAMS, ...customTeams];
       const hasDefaultPreset = PRESET_TEAMS.some(p => p.id === t.id);
+      const isCustomPreset = customTeams.some(p => p.id === t.id);
       const slotInfo = getSlotRanges(t);
       const pipSum = t.wr1.pips + t.wr2.pips + t.wr3.pips + t.te.pips + t.rbChkPips;
 
@@ -2257,11 +2273,13 @@
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 <select id="preset-select" class="form-select text-xs font-semibold">
-                  <option value="">Load Team (All 32 NFL + Samples)…</option>
-                  ${renderTeamOptions()}
+                  <option value="">Load Team (NFL, Samples &amp; Custom)…</option>
+                  ${renderTeamOptions(t.id)}
                 </select>
                 <button type="button" data-action="load-preset" class="btn-primary px-3 py-1.5 text-xs">Apply</button>
+                <button type="button" data-action="create-team" class="btn-outline px-2.5 py-1.5 text-xs font-bold">＋ Create Team</button>
                 ${hasDefaultPreset ? `<button type="button" data-action="reset-team-defaults" class="btn-outline px-2.5 py-1.5 text-xs" title="Restore default scouting traits and ratings for this preset team">↺ Defaults</button>` : ""}
+                ${isCustomPreset ? `<button type="button" data-action="delete-custom" class="btn-outline px-2.5 py-1.5 text-xs" style="color: var(--error);" title="Remove this saved custom team from the dropdown">🗑 Delete</button>` : ""}
                 <button type="button" data-action="save-custom" class="btn-outline px-2.5 py-1.5 text-xs">💾 Save Preset</button>
                 <button type="button" data-action="open-draftee" class="btn-outline px-2.5 py-1.5 text-xs">🎲 Roll Draftee</button>
                 <button type="button" data-action="export-team" class="btn-outline px-2.5 py-1.5 text-xs">Export JSON</button>
@@ -2629,7 +2647,7 @@
               </div>
               <div class="surface-subtle p-3 space-y-1">
                 <div class="font-extrabold uppercase" style="color: var(--primary);">4. Clock, Chains & Score</div>
-                <p>Each quarter has <strong>25 ticks</strong> (last 4 in Q2/Q4 = 2-Min Warning). Reach 10 yds for a 1st down. <strong>TD = 6</strong> (+PAT/2PT), <strong>FG = 3</strong>, <strong>Safety = 2</strong>. Tied? <strong>OT = 10 ticks</strong> (2 TO each).</p>
+                <p>Each quarter has <strong>25 ticks</strong> by default (set <strong>10–25</strong> in steps of 5; last 4 in Q2/Q4 = 2-Min Warning). Reach 10 yds for a 1st down. <strong>TD = 6</strong> (+PAT/2PT), <strong>FG = 3</strong>, <strong>Safety = 2</strong>. Tied? <strong>OT = 10 ticks</strong> (2 TO each).</p>
               </div>
             </div>
             <p class="text-xs" style="color: var(--muted-foreground);"><strong>Tip:</strong> In <strong>Physical Dice</strong> mode, roll real dice at the table and type them in (leave any box blank to let the app roll just that die). Each team gets <strong>3 timeouts per half</strong> (spending 1 restores 1 clock tick after a running-clock play).</p>
@@ -2870,6 +2888,7 @@
 
     function showNewGameModal() {
       const all = [...PRESET_TEAMS, ...customTeams];
+      const curTq = state.regTicksPerQ || 25;
       document.getElementById("modal-root").innerHTML = `
         <div class="modal-backdrop" data-modal-close="1">
           <div class="surface-card p-5 max-w-lg w-full space-y-4">
@@ -2891,13 +2910,23 @@
                 </select>
               </label>
             </div>
-            <label class="text-xs font-bold flex flex-col gap-1">Opening Coin Toss
-              <select id="ng-toss" class="form-select">
-                <option value="rand">🎲 Flip Coin Randomly</option>
-                <option value="0">AWAY Receives Opening Kickoff</option>
-                <option value="1">HOME Receives Opening Kickoff</option>
-              </select>
-            </label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="text-xs font-bold flex flex-col gap-1">Opening Coin Toss
+                <select id="ng-toss" class="form-select">
+                  <option value="rand">🎲 Flip Coin Randomly</option>
+                  <option value="0">AWAY Receives Opening Kickoff</option>
+                  <option value="1">HOME Receives Opening Kickoff</option>
+                </select>
+              </label>
+              <label class="text-xs font-bold flex flex-col gap-1">Ticks per Quarter
+                <select id="ng-ticks" class="form-select">
+                  <option value="25" ${curTq === 25 ? "selected" : ""}>25 ticks (Standard)</option>
+                  <option value="20" ${curTq === 20 ? "selected" : ""}>20 ticks (Quick)</option>
+                  <option value="15" ${curTq === 15 ? "selected" : ""}>15 ticks (Short)</option>
+                  <option value="10" ${curTq === 10 ? "selected" : ""}>10 ticks (Blitz)</option>
+                </select>
+              </label>
+            </div>
             <div class="flex items-center justify-between gap-2">
               <label class="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
                 <input type="checkbox" id="ng-weather" checked /> Roll Pre-Game Weather (d8)
@@ -2915,7 +2944,8 @@
         const toss = document.getElementById("ng-toss").value;
         const rec = toss === "rand" ? rand(2) - 1 : parseInt(toss, 10);
         const rollW = document.getElementById("ng-weather").checked;
-        state = createInitialState(aTeam, hTeam);
+        const ticksPerQ = parseInt(document.getElementById("ng-ticks").value, 10) || 25;
+        state = createInitialState(aTeam, hTeam, ticksPerQ);
         state.stats[0].drives = 0; // Opening kickoff will start drive #1
         if (rollW) {
           const wr = rand(8);
@@ -2932,7 +2962,128 @@
             state.teams[ti][qk].inMod = d <= 2 ? -3 : d <= 4 ? 0 : 3;
           }
         }));
-        addLog(`COIN TOSS: ${state.teams[rec].abbr} receives! Weather: ${getWeatherObj().name}.`, "flag", "START");
+        addLog(`COIN TOSS: ${state.teams[rec].abbr} receives! ${ticksPerQ} ticks/Q • Weather: ${getWeatherObj().name}.`, "flag", "START");
+        closeModal();
+        saveState();
+        render();
+      };
+    }
+
+    function showCreateTeamModal() {
+      const idx = state.editingTeamIdx;
+      const curTeam = state.teams[idx];
+      document.getElementById("modal-root").innerHTML = `
+        <div class="modal-backdrop" data-modal-close="1">
+          <div class="surface-card p-5 max-w-lg w-full space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-black">Create Custom Team</h3>
+              <button type="button" class="btn-outline px-2 py-0.5 text-xs" data-modal-close="1">Cancel</button>
+            </div>
+            <p class="text-xs" style="color: var(--muted-foreground);">Creates a new team, adds it to the <strong>Load Team</strong> &amp; <strong>New Game</strong> dropdowns under <em>Saved Custom Teams</em>, and loads it into the <strong>${idx === 0 ? "AWAY" : "HOME"}</strong> slot so you can customize every player.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <label class="sm:col-span-6 text-xs font-bold flex flex-col gap-1">Team Name *
+                <input type="text" id="ct-name" placeholder="e.g. Metro Bulldogs" class="form-input" maxlength="40" />
+              </label>
+              <label class="sm:col-span-2 text-xs font-bold flex flex-col gap-1">Abbr
+                <input type="text" id="ct-abbr" placeholder="MET" maxlength="4" class="form-input uppercase" />
+              </label>
+              <label class="sm:col-span-2 text-xs font-bold flex flex-col gap-1">Color
+                <input type="color" id="ct-color" value="#2563eb" class="form-input h-[31px] p-0.5 cursor-pointer" />
+              </label>
+              <label class="sm:col-span-2 text-xs font-bold flex flex-col gap-1">DD
+                <select id="ct-dd" class="form-select">
+                  ${DD_OPTIONS.map(d => `<option value="${d.value}" ${d.value === "0" ? "selected" : ""}>${esc(d.value)}</option>`).join("")}
+                </select>
+              </label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="text-xs font-bold flex flex-col gap-1">AI Play Style
+                <select id="ct-style" class="form-select">
+                  <option value="Balanced" selected>Balanced</option>
+                  <option value="Run-Heavy">Run-Heavy</option>
+                  <option value="Pass-Heavy">Pass-Heavy</option>
+                </select>
+              </label>
+              <label class="text-xs font-bold flex flex-col gap-1">Starting Roster Template
+                <select id="ct-template" class="form-select">
+                  <option value="blank">League-Average Blank (No Traits)</option>
+                  <option value="copy">Copy Current (${esc(curTeam.abbr)})</option>
+                </select>
+              </label>
+            </div>
+            <label class="text-xs font-bold flex flex-col gap-1">Notes / Tagline (optional)
+              <input type="text" id="ct-note" placeholder="e.g. Custom Dynasty • Ground & Pound" class="form-input" maxlength="100" />
+            </label>
+            <div id="ct-error" class="text-xs font-bold hidden" style="color: var(--error);"></div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button type="button" class="btn-outline px-3 py-1.5 text-xs" data-modal-close="1">Cancel</button>
+              <button type="button" id="ct-submit-btn" class="btn-primary px-4 py-1.5 text-sm">Create &amp; Load Team</button>
+            </div>
+          </div>
+        </div>
+      `;
+      const nameInput = document.getElementById("ct-name");
+      const abbrInput = document.getElementById("ct-abbr");
+      nameInput.focus();
+      nameInput.oninput = () => {
+        if (nameInput.value.trim()) {
+          document.getElementById("ct-error")?.classList.add("hidden");
+        }
+        if (!abbrInput.dataset.touched) {
+          const clean = nameInput.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+          abbrInput.value = clean.slice(0, 3);
+        }
+      };
+      abbrInput.oninput = () => { abbrInput.dataset.touched = "1"; };
+
+      document.getElementById("ct-submit-btn").onclick = () => {
+        const name = (nameInput.value || "").trim();
+        const errEl = document.getElementById("ct-error");
+        if (!name) {
+          errEl.textContent = "Please enter a Team Name.";
+          errEl.classList.remove("hidden");
+          nameInput.focus();
+          return;
+        }
+        const rawAbbr = (abbrInput.value || name.replace(/[^a-zA-Z0-9]/g, "").slice(0, 3) || "CUS").toUpperCase().slice(0, 4);
+        const color = document.getElementById("ct-color").value || "#2563eb";
+        const dd = document.getElementById("ct-dd").value || "0";
+        const style = document.getElementById("ct-style").value || "Balanced";
+        const note = (document.getElementById("ct-note").value || "").trim();
+        const tpl = document.getElementById("ct-template").value;
+
+        let newTeam;
+        if (tpl === "copy") {
+          newTeam = clone(curTeam);
+        } else {
+          newTeam = {
+            olTraits: [],
+            defTraits: [],
+            qb1: { name: "Starting QB", pt: 64, rt: 46, traits: [], inMod: 0 },
+            qb2: { name: "Backup QB", pt: 59, rt: 44, traits: [], inMod: 0 },
+            rb1: { name: "Lead RB", rt: 52, traits: [] },
+            rb2: { name: "Backup RB", rt: 50, traits: [] },
+            wr1: { name: "WR1", pips: 3, traits: [] },
+            wr2: { name: "WR2", pips: 2, traits: [] },
+            wr3: { name: "WR3", pips: 2, traits: [] },
+            te:  { name: "Starting TE", pips: 2, traits: [] },
+            rbChkPips: 1,
+            k:   { name: "Kicker", kr: 52, traits: [] },
+          };
+        }
+        newTeam.id = "custom_" + Date.now();
+        newTeam.div = "Saved Custom Teams";
+        newTeam.name = name;
+        newTeam.abbr = rawAbbr;
+        newTeam.color = color;
+        newTeam.dd = dd;
+        newTeam.style = style;
+        newTeam.note = note || (tpl === "copy" ? `Custom team copied from ${curTeam.name}` : "Custom team • Edit player ratings & traits below");
+
+        customTeams.push(clone(newTeam));
+        try { localStorage.setItem(CUSTOM_TEAMS_KEY, JSON.stringify(customTeams)); } catch {}
+        state.teams[idx] = clone(newTeam);
+        addLog(`Created custom team "${newTeam.name}" (${newTeam.abbr}) and added it to your team dropdown!`, "flag", "TEAM");
         closeModal();
         saveState();
         render();
@@ -2964,6 +3115,7 @@
           else if (pos === "RB") { t.rb1.name = res.name; t.rb1.rt = res.rating; t.rb1.traits = res.traits; }
           else if (pos === "WR") { t.wr1.name = res.name; t.wr1.traits = res.traits; }
           else if (pos === "TE") { t.te.name = res.name; t.te.traits = res.traits; }
+          syncCustomTeamIfNeeded(t);
           addLog(`Drafted rookie ${res.name} (${pos}) onto ${t.abbr}!`, "flag", "DRAFT");
           closeModal();
           saveState();
@@ -3003,6 +3155,14 @@
     // =========================================================================
     // 11. MAIN RENDER & EVENT DELEGATION
     // =========================================================================
+    function syncCustomTeamIfNeeded(team) {
+      const ci = customTeams.findIndex(p => p.id === team.id);
+      if (ci >= 0) {
+        customTeams[ci] = clone(team);
+        try { localStorage.setItem(CUSTOM_TEAMS_KEY, JSON.stringify(customTeams)); } catch {}
+      }
+    }
+
     function render() {
       const app = document.getElementById("app");
       const content =
@@ -3019,6 +3179,22 @@
       if (wSel) wSel.onchange = () => {
         state.weather = wSel.value;
         addLog(`Weather set to ${getWeatherObj().name}.`, "flag", "WTH");
+        saveState(); render();
+      };
+      const tqSel = document.getElementById("ticks-per-q-select");
+      if (tqSel) tqSel.onchange = () => {
+        const val = parseInt(tqSel.value, 10);
+        if (!TICKS_PER_Q_OPTIONS.includes(val)) return;
+        pushHistory();
+        state.regTicksPerQ = val;
+        if (state.quarter <= 4) {
+          state.ticksPerQ = val;
+          state.ticksUsed = Math.min(state.ticksUsed, val);
+          if ((state.quarter === 2 || state.quarter === 4) && ticksRemaining() > 4) {
+            state.twoMinShown[state.quarter] = false;
+          }
+        }
+        addLog(`Quarter length set to ${val} ticks${state.quarter === 5 ? " (applies to new regulation quarters; OT stays 10)" : ""}.`, "flag", "CLOCK");
         saveState(); render();
       };
       const hfa = document.getElementById("toggle-hfa");
@@ -3044,6 +3220,7 @@
           if (f === "rbChkPips") t[f] = clamp(parseInt(el.value, 10) || 0, 0, 5);
           else if (f === "abbr") t[f] = (el.value || "TM").toUpperCase().slice(0, 4);
           else t[f] = el.value;
+          syncCustomTeamIfNeeded(t);
           saveState(); render();
         };
       });
@@ -3054,6 +3231,7 @@
           if (pf === "name") t[pk][pf] = el.value || t[pk][pf];
           else if (pf === "inMod") t[pk][pf] = clamp(parseInt(el.value, 10) || 0, -3, 3);
           else t[pk][pf] = parseInt(el.value, 10) || 0;
+          syncCustomTeamIfNeeded(t);
           saveState(); render();
         };
       });
@@ -3181,6 +3359,7 @@
         const i = arr.indexOf(code);
         if (i >= 0) arr.splice(i, 1);
         else arr.push(code);
+        syncCustomTeamIfNeeded(t);
         saveState(); render();
       }
       else if (act === "clear-traits") {
@@ -3188,6 +3367,7 @@
         const scope = btn.dataset.scope, key = btn.dataset.key;
         if (scope === "unit") t[key] = [];
         else t[key].traits = [];
+        syncCustomTeamIfNeeded(t);
         saveState(); render();
       }
       else if (act === "reset-team-defaults") {
@@ -3196,6 +3376,18 @@
         if (def) {
           state.teams[state.editingTeamIdx] = clone(def);
           addLog(`Restored default scouting traits & ratings for ${def.name}.`, "flag", "TEAM");
+          saveState(); render();
+        }
+      }
+      else if (act === "create-team") showCreateTeamModal();
+      else if (act === "delete-custom") {
+        const cur = state.teams[state.editingTeamIdx];
+        const ci = customTeams.findIndex(p => p.id === cur.id);
+        if (ci >= 0 && confirm(`Delete saved custom team "${cur.name}" from your dropdown menu?`)) {
+          customTeams.splice(ci, 1);
+          try { localStorage.setItem(CUSTOM_TEAMS_KEY, JSON.stringify(customTeams)); } catch {}
+          state.teams[state.editingTeamIdx] = clone(PRESET_TEAMS[state.editingTeamIdx]);
+          addLog(`Removed custom team "${cur.name}" from saved presets.`, "flag", "TEAM");
           saveState(); render();
         }
       }
@@ -3212,7 +3404,10 @@
       else if (act === "save-custom") {
         const t = clone(state.teams[state.editingTeamIdx]);
         t.id = "custom_" + Date.now();
-        customTeams.push(t);
+        t.div = "Saved Custom Teams";
+        customTeams.push(clone(t));
+        state.teams[state.editingTeamIdx].id = t.id;
+        state.teams[state.editingTeamIdx].div = t.div;
         try { localStorage.setItem(CUSTOM_TEAMS_KEY, JSON.stringify(customTeams)); } catch {}
         addLog(`Saved "${t.name}" to your custom team presets!`, "flag", "SAVE");
         saveState(); render();
