@@ -619,6 +619,8 @@ strong, b { font-weight: 700; }
   border: 1px solid #d1d5db;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
   color-scheme: light;
+  max-height: 92dvh;
+  overflow-y: auto;
 }
 .modal-backdrop .surface-subtle {
   background-color: #f3f4f6;
@@ -865,6 +867,48 @@ strong, b { font-weight: 700; }
   justify-content: center;
   flex-shrink: 0;
   margin-top: 1px;
+}
+
+/* Single-Player vs CPU Mode */
+.mode-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1.5px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #111827;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.mode-opt:hover {
+  border-color: #2563eb;
+  background-color: #eff6ff;
+}
+.mode-opt.selected {
+  border-color: #2563eb;
+  background-color: #dbeafe;
+  color: #1e3a8a;
+}
+.cpu-panel {
+  background-color: color-mix(in srgb, var(--primary) 7%, var(--card));
+  border: 1.5px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  border-radius: 12px;
+}
+@keyframes cpu-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.cpu-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: var(--primary);
+  animation: cpu-blink 1s ease-in-out infinite;
 }
 
 /* PWA Update Toast */

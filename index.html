@@ -363,6 +363,16 @@
           "<strong>Player Stat Lines:</strong> Passing, Rushing, Receiving, and Kicking lines update live after every snap — zero pencil and paper required!",
         ],
       },
+      "cpu-mode": {
+        cat: "Single-Player AI",
+        title: "Single-Player Mode (vs CPU)",
+        body: "The CPU calls plays using the Coach AI (down, distance, clock, score, and team play style) and runs every snap through the full PIGSKIN dice engine.",
+        bullets: [
+          "<strong>Full Simulation:</strong> Every tick, dice roll, penalty, turnover, play-by-play update, and box score stat is tracked automatically.",
+          "<strong>Your Pace:</strong> Watch play-by-play at <strong>Live</strong> or <strong>Fast</strong> speed, pause to step play-by-play, or hit <strong>Sim Rest of Drive</strong> to jump straight to your next possession.",
+          "<strong>Instant Handoff:</strong> As soon as possession changes (punt, turnover, missed FG, or kickoff to you), full control returns to your team!",
+        ],
+      },
     };
 
     const TOUR_STEPS = [
@@ -388,11 +398,11 @@
       },
       {
         pill: "Step 3 of 5 • Start a Matchup",
-        title: "Pick Your Teams & Game Length",
-        body: "Click the blue <strong>New Game</strong> button at the top right whenever you want to kick off a fresh matchup.",
+        title: "Pick Mode, Teams & Game Length",
+        body: "Click the blue <strong>New Game</strong> button at the top right to start a <strong>1-Player (vs CPU)</strong> game or a <strong>2-Player</strong> pass-and-play matchup.",
         example: "<strong>Short on time?</strong> Set <strong>Ticks/Q</strong> to <strong>10 or 15</strong> for a fast 15-minute game, or keep <strong>25 ticks</strong> for a full NFL-stat simulation.",
         bullets: [
-          "Choose AWAY and HOME teams (including any custom teams you created).",
+          "In <strong>1-Player (vs CPU)</strong> mode, choose which team you control — the AI simulates every CPU possession and hands control back on every change of possession!",
           "Flip the opening coin toss and roll pre-game <strong>d8 Weather</strong> right in the New Game pop-up.",
         ],
       },
@@ -468,15 +478,26 @@
     }
 
     const TICKS_PER_Q_OPTIONS = [10, 15, 20, 25];
+    const CPU_SPEED_OPTIONS = ["normal", "fast", "instant"];
+    let cpuTimer = null;
+    let cpuPaused = false;
+    let suppressRender = false;
 
-    function createInitialState(awayTeam, homeTeam, regTicksPerQ = 25) {
+    function createInitialState(awayTeam, homeTeam, regTicksPerQ = 25, gameMode = "2p", userTeam = 0, cpuSpeed = "normal") {
       const stats = [makeEmptyStats(), makeEmptyStats()];
       stats[0].drives = 1;
       const tq = TICKS_PER_Q_OPTIONS.includes(regTicksPerQ) ? regTicksPerQ : 25;
+      const mode = gameMode === "cpu" ? "cpu" : "2p";
+      const uTeam = userTeam === 1 ? 1 : 0;
+      const spd = CPU_SPEED_OPTIONS.includes(cpuSpeed) ? cpuSpeed : "normal";
       return {
         version: 1,
         activeTab: "play",
         diceMode: "auto", // "auto" | "manual"
+        gameMode: mode, // "2p" | "cpu"
+        userTeam: uTeam, // 0 = AWAY, 1 = HOME (used when gameMode === "cpu")
+        cpuSpeed: spd, // "normal" | "fast" | "instant"
+        cpuLastReason: "",
         homeFieldAdv: false,
         rookiePenalties: false,
         teams: [
@@ -537,12 +558,38 @@
             state.regTicksPerQ = (state.quarter <= 4 && TICKS_PER_Q_OPTIONS.includes(state.ticksPerQ)) ? state.ticksPerQ : 25;
           }
           if (!state.ticksPerQ) state.ticksPerQ = state.quarter === 5 ? 10 : state.regTicksPerQ;
+          if (state.gameMode !== "cpu") state.gameMode = "2p";
+          if (state.userTeam !== 0 && state.userTeam !== 1) state.userTeam = 0;
+          if (!CPU_SPEED_OPTIONS.includes(state.cpuSpeed)) state.cpuSpeed = "normal";
+          if (typeof state.cpuLastReason !== "string") state.cpuLastReason = "";
         }
       }
     } catch {}
     if (!state) state = createInitialState();
 
+    function isCpuMode() {
+      return state.gameMode === "cpu";
+    }
+    function cpuTeamIdx() {
+      return state.userTeam === 1 ? 0 : 1;
+    }
+    function isCpuTurn() {
+      if (!isCpuMode()) return false;
+      const cpu = cpuTeamIdx();
+      if (state.phase === "NORMAL") return state.off === cpu;
+      if (state.phase === "PAT") return state.patTeam === cpu;
+      if (state.phase === "KICKOFF" || state.phase === "FREEKICK") return state.kickTeam === cpu;
+      return false;
+    }
+    function stopCpuTimer() {
+      if (cpuTimer !== null) {
+        clearTimeout(cpuTimer);
+        cpuTimer = null;
+      }
+    }
+
     function saveState() {
+      if (suppressRender) return;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {}
@@ -556,10 +603,12 @@
 
     function undoLast() {
       if (!state.history.length) return;
+      stopCpuTimer();
       const prev = state.history.pop();
       const hist = state.history;
       state = prev;
       state.history = hist;
+      if (isCpuTurn()) cpuPaused = true;
       saveState();
       render();
     }
@@ -805,6 +854,7 @@
       state.yl = clamp(yl, 1, 99);
       state.down = 1;
       state.togo = Math.min(10, 100 - state.yl);
+      if (state.selectedPlay === "FG" || state.selectedPlay === "PUNT") state.selectedPlay = "RUN";
       state.stats[teamIdx].drives += 1;
       state.drive = { team: teamIdx, startYl: state.yl, plays: 0, yds: 0 };
       if (state.quarter === 5) state.otPossessions[teamIdx] = true;
@@ -1538,8 +1588,18 @@
       }
 
       if (!checkOtWinAfterScore(tIdx)) {
-        state.kickTeam = tIdx;
-        state.phase = "KICKOFF";
+        if (state.ticksUsed >= state.ticksPerQ) {
+          if (state.quarter === 1 || state.quarter === 3) {
+            handleEndOfQuarter();
+            state.kickTeam = tIdx;
+            state.phase = "KICKOFF";
+          } else {
+            handleEndOfQuarter();
+          }
+        } else {
+          state.kickTeam = tIdx;
+          state.phase = "KICKOFF";
+        }
       }
       saveState();
       render();
@@ -1610,18 +1670,40 @@
       const q = state.quarter;
       const tLeft = ticksRemaining();
       const diff = state.score[state.off] - state.score[1 - state.off];
-      const style = state.teams[state.off].style;
+      const offTeam = state.teams[state.off];
+      const qb = offTeam[state.activeQB[state.off]];
+      const style = offTeam.style;
+
+      // Buzzer-beater Field Goal at end of half/game (1 tick left)
+      if ((q === 2 || q >= 4) && tLeft <= 1 && fg.dist <= 60 && (q === 2 || (diff <= 0 && diff >= -3))) {
+        return { play: "FG", reason: `Buzzer-beater FG attempt (${fg.dist} yds, ${fg.tgt}%)!` };
+      }
+
       if (state.down === 4) {
+        if (q === 5 && diff < -3) return { play: state.togo >= 8 ? "DEEP" : "STD", reason: "Overtime — need a TD to stay alive!" };
         if (q >= 4 && tLeft <= 6 && diff < 0 && (diff < -3 || fg.dist > 58)) return { play: state.togo >= 8 ? "DEEP" : "STD", reason: "Late comeback — go for it!" };
         if (state.yl >= 97 && state.togo <= 2) return { play: "RUN", reason: "Goal-to-go inches — pound it!" };
         if (state.togo <= 1 && state.yl >= 42 && state.yl <= 68) return { play: "RUN", reason: "4th & 1 analytics go-for-it!" };
         if (fg.dist <= 57) return { play: "FG", reason: `In FG range (${fg.dist} yds, ${fg.tgt}%)` };
         return { play: "PUNT", reason: "Outside FG range — pin them deep." };
       }
-      if (q >= 4 && tLeft <= 6 && diff < 0) return { play: state.togo >= 10 ? "DEEP" : "SIDELINE", reason: "Hurry-up trailing! Stop the clock or push deep." };
+      if (q >= 4 && tLeft <= 6 && diff < 0) {
+        if (tLeft <= 1 && state.yl < 70) return { play: "DEEP", reason: "Last-chance Hail Mary shot!" };
+        return { play: state.togo >= 10 ? "DEEP" : "SIDELINE", reason: "Hurry-up trailing! Stop the clock or push deep." };
+      }
+      if (q === 2 && tLeft <= 3 && tLeft > 0 && state.yl >= 42) {
+        return { play: state.yl < 65 ? "DEEP" : "SIDELINE", reason: "2-Minute drill before halftime!" };
+      }
       if (q >= 4 && tLeft <= 6 && diff > 3) return { play: "RUN", reason: "Protecting lead — chew clock ticks!" };
+
       const r = rand(10);
       if (state.yl >= 96) return r <= 6 ? { play: "RUN", reason: "Goal-to-go smashmouth." } : { play: "SHORT", reason: "Quick red-zone slant." };
+
+      // Dual-threat QB designed scramble
+      if ((hasTrait(qb.traits, "MB+") || qb.rt >= 54) && state.togo <= 8 && rand(100) <= 16) {
+        return { play: "SCRAMBLE", reason: `Dual-threat QB scramble (${qb.name})!` };
+      }
+
       if (state.down === 1) {
         if (style === "Run-Heavy") return r <= 6 ? { play: "RUN", reason: "Run-Heavy identity on 1st down." } : r <= 8 ? { play: "STD", reason: "Play-action shot." } : { play: "SHORT", reason: "Easy completion." };
         if (style === "Pass-Heavy") return r <= 4 ? { play: "RUN", reason: "Keep defense honest." } : r <= 7 ? { play: "STD", reason: "Pass-Heavy rhythm." } : r <= 9 ? { play: "SHORT", reason: "Quick strike." } : { play: "DEEP", reason: "Shot play!" };
@@ -1637,6 +1719,103 @@
       if (state.togo <= 6) return r <= 5 ? { play: "SHORT", reason: "Chain mover." } : { play: "STD", reason: "Sticks throw." };
       if (state.togo <= 10) return r <= 7 ? { play: "STD", reason: "3rd & long — intermediate." } : { play: "DEEP", reason: "Push it downfield." };
       return r <= 5 ? { play: "STD", reason: "Safe completion." } : { play: "DEEP", reason: "3rd & forever bomb!" };
+    }
+
+    function executeSingleCpuStep() {
+      if (!isCpuTurn()) return false;
+      const cpu = cpuTeamIdx();
+      const user = state.userTeam;
+
+      if (state.phase === "KICKOFF" || state.phase === "FREEKICK") {
+        const trailing = state.score[user] - state.score[cpu];
+        const tryOnside = state.phase === "KICKOFF" && state.quarter === 4 && trailing > 0 && trailing <= 16 && ticksRemaining() <= 5;
+        state.cpuLastReason = tryOnside ? "Trailing late in Q4 — surprise onside kick!" : "Standard kickoff (d12).";
+        resolveKickoff(tryOnside);
+        return true;
+      }
+
+      if (state.phase === "PAT") {
+        const diff = state.score[cpu] - state.score[user];
+        const goFor2 = state.quarter >= 4 && [-2, -5, -8, -10, 1, 5, 9].includes(diff);
+        if (goFor2) {
+          const choice = (state.teams[cpu].style === "Run-Heavy" || rand(2) === 1) ? "2RUN" : "2PASS";
+          state.cpuLastReason = `Score margin calls for a 2-point try (${choice === "2RUN" ? "Run" : "Short Pass"})!`;
+          resolvePAT(choice);
+        } else {
+          state.cpuLastReason = "Kicking the extra point (PAT).";
+          resolvePAT("KICK");
+        }
+        return true;
+      }
+
+      if (state.phase === "NORMAL") {
+        const ai = getAiSuggestion();
+        state.selectedPlay = ai.play;
+        state.cpuLastReason = ai.reason;
+        const diff = state.score[cpu] - state.score[user];
+        const tLeft = ticksRemaining();
+        if (state.timeouts[cpu] > 0 && !["SIDELINE", "FG", "PUNT"].includes(ai.play)) {
+          if ((state.quarter === 4 && diff < 0 && tLeft <= 4 && tLeft > 1) || (state.quarter === 2 && state.yl >= 50 && tLeft <= 3 && tLeft > 1)) {
+            state.pendingStopClock = true;
+          }
+        }
+        if (ai.play === "FG") resolveFG(null);
+        else if (ai.play === "PUNT") resolvePunt(null);
+        else resolveScrimmagePlay(ai.play, null);
+        return true;
+      }
+
+      return false;
+    }
+
+    function simCpuUntilUserControl() {
+      stopCpuTimer();
+      cpuPaused = false;
+      if (!isCpuTurn()) return;
+      suppressRender = true;
+      let steps = 0;
+      try {
+        while (isCpuTurn() && steps < 60) {
+          if (!executeSingleCpuStep()) break;
+          steps += 1;
+        }
+      } finally {
+        suppressRender = false;
+        saveState();
+        render();
+      }
+    }
+
+    function scheduleCpuIfNeeded() {
+      stopCpuTimer();
+      if (!isCpuTurn()) {
+        cpuPaused = false;
+        return;
+      }
+      if (cpuPaused) return;
+      if (state.activeTab !== "play") return;
+      const modalRoot = document.getElementById("modal-root");
+      if (modalRoot && modalRoot.innerHTML.trim() !== "") return;
+
+      if (state.cpuSpeed === "instant") {
+        cpuTimer = setTimeout(() => {
+          cpuTimer = null;
+          if (!isCpuTurn() || cpuPaused || state.activeTab !== "play") return;
+          const mr = document.getElementById("modal-root");
+          if (mr && mr.innerHTML.trim() !== "") return;
+          simCpuUntilUserControl();
+        }, 160);
+        return;
+      }
+
+      const delay = state.cpuSpeed === "fast" ? 360 : 900;
+      cpuTimer = setTimeout(() => {
+        cpuTimer = null;
+        if (!isCpuTurn() || cpuPaused || state.activeTab !== "play") return;
+        const mr = document.getElementById("modal-root");
+        if (mr && mr.innerHTML.trim() !== "") return;
+        executeSingleCpuStep();
+      }, delay);
     }
 
     // =========================================================================
@@ -1901,6 +2080,7 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--muted-foreground);">AWAY</span>
+                  ${isCpuMode() ? (state.userTeam === 0 ? `<span class="pill pill-success">YOU</span>` : `<span class="pill pill-muted">🤖 CPU</span>`) : ""}
                   ${state.off === 0 && state.phase === "NORMAL" ? `<span class="pill pill-primary">🏈 POSS</span>` : ""}
                 </div>
                 <div class="text-sm sm:text-base font-extrabold truncate">${esc(away.name)}</div>
@@ -1929,6 +2109,7 @@
               <div class="min-w-0 text-right flex flex-col items-end">
                 <div class="flex items-center gap-1.5 flex-wrap justify-end">
                   ${state.off === 1 && state.phase === "NORMAL" ? `<span class="pill pill-primary">🏈 POSS</span>` : ""}
+                  ${isCpuMode() ? (state.userTeam === 1 ? `<span class="pill pill-success">YOU</span>` : `<span class="pill pill-muted">🤖 CPU</span>`) : ""}
                   <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--muted-foreground);">HOME</span>
                 </div>
                 <div class="text-sm sm:text-base font-extrabold truncate max-w-full">${esc(home.name)}</div>
@@ -2021,7 +2202,8 @@
       const qb = offTeam[state.activeQB[state.off]];
       const rb = offTeam[state.activeRB[state.off]];
       const ddText = state.teams[1 - state.off].dd;
-      const ai = state.phase === "NORMAL" ? getAiSuggestion() : null;
+      const cpuTurn = isCpuTurn();
+      const ai = state.phase === "NORMAL" && !cpuTurn ? getAiSuggestion() : null;
 
       return `
         <div class="surface-card p-3 space-y-2.5">
@@ -2047,6 +2229,7 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
+              ${cpuTurn ? `<span class="pill pill-primary">🤖 CPU Controls ${esc(state.teams[cpuTeamIdx()].abbr)}</span>` : ""}
               ${ai ? `<button type="button" data-action="apply-ai" class="btn-outline px-2.5 py-1 text-xs" title="${esc(ai.reason)}">🤖 Coach: ${PLAY_META[ai.play].short}</button>` : ""}
               <button type="button" data-action="toggle-edit-ball" class="btn-outline px-2.5 py-1 text-xs">${state.editBallOpen ? "Close Spot" : "✎ Adjust Spot"}</button>
             </div>
@@ -2080,13 +2263,13 @@
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold" style="color: var(--muted-foreground);">Active:</span>
               <label class="flex items-center gap-1">QB
-                <select id="active-qb-sel" class="form-select py-0.5 text-xs font-semibold">
+                <select id="active-qb-sel" class="form-select py-0.5 text-xs font-semibold" ${cpuTurn ? "disabled" : ""}>
                   <option value="qb1" ${state.activeQB[state.off] === "qb1" ? "selected" : ""}>${esc(offTeam.qb1.name)} (PT ${offTeam.qb1.pt})</option>
                   <option value="qb2" ${state.activeQB[state.off] === "qb2" ? "selected" : ""}>${esc(offTeam.qb2.name)} (PT ${offTeam.qb2.pt})</option>
                 </select>
               </label>
               <label class="flex items-center gap-1">RB
-                <select id="active-rb-sel" class="form-select py-0.5 text-xs font-semibold">
+                <select id="active-rb-sel" class="form-select py-0.5 text-xs font-semibold" ${cpuTurn ? "disabled" : ""}>
                   <option value="rb1" ${state.activeRB[state.off] === "rb1" ? "selected" : ""}>${esc(offTeam.rb1.name)} (RT ${offTeam.rb1.rt})</option>
                   <option value="rb2" ${state.activeRB[state.off] === "rb2" ? "selected" : ""}>${esc(offTeam.rb2.name)} (RT ${offTeam.rb2.rt})</option>
                 </select>
@@ -2104,6 +2287,48 @@
       const offTeam = state.teams[state.off];
       const defTeam = state.teams[1 - state.off];
 
+      if (isCpuTurn()) {
+        const cpu = state.teams[cpuTeamIdx()];
+        const usr = state.teams[state.userTeam];
+        const phaseLabel =
+          state.phase === "PAT" ? "PAT / 2-Pt Attempt" :
+          state.phase === "KICKOFF" ? "Kicking Off" :
+          state.phase === "FREEKICK" ? "Safety Free Kick" :
+          `Offense • ${ordinal(state.down)} & ${state.yl + state.togo >= 100 ? "GOAL" : state.togo}`;
+        const statusText = cpuPaused
+          ? `Paused on ${cpu.abbr}'s turn. Tap Resume, step 1 play at a time, or sim the rest of the drive.`
+          : state.cpuLastReason
+            ? `Coach AI: ${state.cpuLastReason}`
+            : `Simulating ${cpu.abbr}'s possession using Coach AI & full dice rules… Control returns to ${usr.abbr} on change of possession.`;
+        return `
+          <div class="cpu-panel p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                ${!cpuPaused ? `<span class="cpu-live-dot" aria-hidden="true"></span>` : ""}
+                <h2 class="text-sm sm:text-base font-black">🤖 CPU Turn — ${esc(cpu.name)}</h2>
+                <span class="pill pill-primary">${esc(phaseLabel)}</span>
+                ${tipBtn("cpu-mode")}
+              </div>
+              <label class="flex items-center gap-1.5 text-xs font-semibold">
+                <span style="color: var(--muted-foreground);">Pace</span>
+                <select id="cpu-speed-select" class="form-select text-xs font-semibold" style="padding: 2px 7px;">
+                  <option value="normal" ${state.cpuSpeed === "normal" ? "selected" : ""}>Live (Normal)</option>
+                  <option value="fast" ${state.cpuSpeed === "fast" ? "selected" : ""}>Fast</option>
+                  <option value="instant" ${state.cpuSpeed === "instant" ? "selected" : ""}>Instant Drives</option>
+                </select>
+              </label>
+            </div>
+            <p class="text-xs sm:text-sm" style="color: var(--muted-foreground);">${esc(statusText)}</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-action="cpu-toggle-pause" class="btn-outline px-3 py-1.5 text-xs font-bold">${cpuPaused ? "▶ Resume CPU" : "⏸ Pause"}</button>
+              <button type="button" data-action="cpu-step" class="btn-outline px-3 py-1.5 text-xs font-bold">⏭ Next Play</button>
+              <button type="button" data-action="cpu-sim-drive" class="btn-primary px-4 py-1.5 text-xs">⏩ Sim Rest of CPU Drive</button>
+            </div>
+            <div class="text-xs" style="color: var(--muted-foreground);">All ticks, dice rolls, play-by-play logs, and box score stats update live. Control returns to <strong>${esc(usr.name)}</strong> automatically on change of possession.</div>
+          </div>
+        `;
+      }
+
       if (state.phase === "PAT") {
         const pt = state.teams[state.patTeam];
         const patTgt = getPatTarget(pt);
@@ -2116,7 +2341,10 @@
                 <h2 class="text-lg font-black">🏈 TOUCHDOWN ${esc(pt.name)}! Choose Conversion</h2>
                 <p class="text-xs" style="color: var(--muted-foreground);">Rulebook tip: ${rec2 ? "Consider going for 2 based on score margin!" : "Kick PAT unless chasing points late."}</p>
               </div>
-              <span class="pill pill-success">0 clock ticks</span>
+              <div class="flex items-center gap-1.5">
+                ${isCpuMode() ? `<span class="pill pill-success">YOUR TURN</span>` : ""}
+                <span class="pill pill-success">0 clock ticks</span>
+              </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button type="button" data-action="pat" data-type="KICK" class="btn-primary py-3 px-4 text-sm">Kick PAT (+1) • d100 ≤ ${patTgt}</button>
@@ -2131,9 +2359,12 @@
         const kt = state.teams[state.kickTeam], rt = state.teams[1 - state.kickTeam];
         return `
           <div class="surface-card p-4 space-y-3" style="border: 2px solid var(--primary);">
-            <div>
-              <h2 class="text-lg font-black">📣 ${state.phase === "FREEKICK" ? "Safety Free Kick" : "Kickoff Ready"} — ${esc(kt.abbr)} kicks to ${esc(rt.abbr)}</h2>
-              <p class="text-xs" style="color: var(--muted-foreground);">d12 Kickoff: 1=Own 20 • 2–9=Own 30 • 10=Own 36 • 11=Own 45 • 12=Opp 45 (d20=20 is KR TD!). 0 ticks.</p>
+            <div class="flex items-start justify-between gap-2 flex-wrap">
+              <div>
+                <h2 class="text-lg font-black">📣 ${state.phase === "FREEKICK" ? "Safety Free Kick" : "Kickoff Ready"} — ${esc(kt.abbr)} kicks to ${esc(rt.abbr)}</h2>
+                <p class="text-xs" style="color: var(--muted-foreground);">d12 Kickoff: 1=Own 20 • 2–9=Own 30 • 10=Own 36 • 11=Own 45 • 12=Opp 45 (d20=20 is KR TD!). 0 ticks.</p>
+              </div>
+              ${isCpuMode() ? `<span class="pill pill-success">YOUR KICK</span>` : ""}
             </div>
             <div class="flex flex-wrap gap-2">
               <button type="button" data-action="kickoff" data-onside="0" class="btn-primary py-2.5 px-5 text-sm">Standard Kickoff (d12)</button>
@@ -2218,6 +2449,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-sm font-extrabold">Playcaller</span>
+              ${isCpuMode() ? `<span class="pill pill-success">🏈 Your Ball (${esc(offTeam.abbr)})</span>` : ""}
               ${tipBtn("playcaller")}
               <div class="inline-flex rounded-lg border p-0.5" style="border-color: var(--border); background: var(--background);">
                 <button type="button" data-action="dice-mode" data-mode="auto" class="px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer" style="${!isManual ? "background: var(--primary); color: var(--primary-foreground);" : "color: var(--muted-foreground);"}">🎲 Auto-Roll</button>
@@ -2880,8 +3112,8 @@
               <div class="guide-step">
                 <span class="step-num" aria-hidden="true">1</span>
                 <div class="space-y-1 min-w-0">
-                  <div class="font-extrabold">Pick Your Teams &amp; Game Length</div>
-                  <p style="color: var(--muted-foreground);">Tap <strong style="color: var(--foreground);">New Game</strong> at the top right (or visit <strong style="color: var(--foreground);">Teams &amp; Traits</strong> to pick any of the 32 NFL clubs or build your own with <strong style="color: var(--foreground);">＋ Create Team</strong>). Choose <strong style="color: var(--foreground);">Ticks per Quarter</strong> — <strong style="color: var(--foreground);">25 ticks</strong> gives a full NFL game, or pick <strong style="color: var(--foreground);">10–15 ticks</strong> for a fast match! Flip the coin and roll <strong style="color: var(--foreground);">d8 Weather</strong> to kick off.</p>
+                  <div class="font-extrabold">Pick Game Mode, Teams &amp; Quarter Length</div>
+                  <p style="color: var(--muted-foreground);">Tap <strong style="color: var(--foreground);">New Game</strong> at the top right to pick <strong style="color: var(--foreground);">1-Player (vs CPU)</strong> (choose which team you control and let Coach AI simulate your opponent!) or <strong style="color: var(--foreground);">2-Player</strong> pass-and-play. Browse all 32 NFL clubs or build your own in <strong style="color: var(--foreground);">Teams &amp; Traits</strong>, set <strong style="color: var(--foreground);">Ticks per Quarter</strong> (<strong style="color: var(--foreground);">25</strong> for a full game, <strong style="color: var(--foreground);">10–15</strong> for a fast match), roll <strong style="color: var(--foreground);">d8 Weather</strong>, and flip for kickoff!</p>
                 </div>
               </div>
 
@@ -3150,6 +3382,7 @@
     // =========================================================================
     function closeModal() {
       document.getElementById("modal-root").innerHTML = "";
+      scheduleCpuIfNeeded();
     }
 
     function showTipModal(tipId) {
@@ -3254,15 +3487,36 @@
     }
 
     function showNewGameModal() {
+      stopCpuTimer();
       const all = [...PRESET_TEAMS, ...customTeams];
       const curTq = state.regTicksPerQ || 25;
+      let selectedMode = state.gameMode === "cpu" ? "cpu" : "2p";
+      const curUserTeam = state.userTeam === 1 ? 1 : 0;
+      const curCpuSpeed = state.cpuSpeed || "normal";
+
       document.getElementById("modal-root").innerHTML = `
         <div class="modal-backdrop" data-modal-close="1">
-          <div class="surface-card p-5 max-w-lg w-full space-y-4">
+          <div class="surface-card p-5 max-w-lg w-full space-y-3.5" role="dialog" aria-modal="true" aria-label="New PIGSKIN Game">
             <div class="flex items-center justify-between">
               <h3 class="text-lg font-black">New PIGSKIN Game</h3>
               <button type="button" class="btn-outline px-2 py-0.5 text-xs" data-modal-close="1">Cancel</button>
             </div>
+
+            <!-- Game Mode Selector -->
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold">Game Mode</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="ng-mode-2p" class="mode-opt ${selectedMode === "2p" ? "selected" : ""}">
+                  <span class="text-xs sm:text-sm font-extrabold">👥 2-Player</span>
+                  <span class="text-xs" style="color: var(--muted-foreground);">Pass &amp; Play — control both teams</span>
+                </button>
+                <button type="button" id="ng-mode-cpu" class="mode-opt ${selectedMode === "cpu" ? "selected" : ""}">
+                  <span class="text-xs sm:text-sm font-extrabold">🤖 1-Player (vs CPU)</span>
+                  <span class="text-xs" style="color: var(--muted-foreground);">You vs Coach AI opponent</span>
+                </button>
+              </div>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label class="text-xs font-bold flex flex-col gap-1">AWAY Team
                 <select id="ng-away" class="form-select">
@@ -3277,6 +3531,24 @@
                 </select>
               </label>
             </div>
+
+            <!-- Single-Player Team & Pace Options -->
+            <div id="ng-cpu-opts" class="surface-subtle p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${selectedMode === "cpu" ? "" : "hidden"}">
+              <label class="text-xs font-bold flex flex-col gap-1">Team You Control
+                <select id="ng-user-team" class="form-select">
+                  <option value="0" ${curUserTeam === 0 ? "selected" : ""}>AWAY: ${esc(state.teams[0].name)}</option>
+                  <option value="1" ${curUserTeam === 1 ? "selected" : ""}>HOME: ${esc(state.teams[1].name)}</option>
+                </select>
+              </label>
+              <label class="text-xs font-bold flex flex-col gap-1">CPU Sim Pace
+                <select id="ng-cpu-speed" class="form-select">
+                  <option value="normal" ${curCpuSpeed === "normal" ? "selected" : ""}>Live Play-by-Play (Normal)</option>
+                  <option value="fast" ${curCpuSpeed === "fast" ? "selected" : ""}>Fast Play-by-Play</option>
+                  <option value="instant" ${curCpuSpeed === "instant" ? "selected" : ""}>Instant Full Drives</option>
+                </select>
+              </label>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label class="text-xs font-bold flex flex-col gap-1">Opening Coin Toss
                 <select id="ng-toss" class="form-select">
@@ -3298,21 +3570,50 @@
               <label class="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
                 <input type="checkbox" id="ng-weather" checked /> Roll Pre-Game Weather (d8)
               </label>
-              <button type="button" id="ng-start-btn" class="btn-primary px-5 py-2 text-sm">Kick Off! →</button>
+              <button type="button" id="ng-start-btn" class="btn-primary px-5 py-2 text-sm whitespace-nowrap">Kick Off! →</button>
             </div>
           </div>
         </div>
       `;
+
+      const mode2pBtn = document.getElementById("ng-mode-2p");
+      const modeCpuBtn = document.getElementById("ng-mode-cpu");
+      const cpuOptsEl = document.getElementById("ng-cpu-opts");
+      const awaySel = document.getElementById("ng-away");
+      const homeSel = document.getElementById("ng-home");
+      const userTeamSel = document.getElementById("ng-user-team");
+
+      const resolveTeamByVal = (val, fallback) => (val === "__CUR0__" || val === "__CUR1__") ? fallback : (all.find(p => p.id === val) || fallback);
+      const syncUserTeamLabels = () => {
+        const aName = resolveTeamByVal(awaySel.value, state.teams[0]).name;
+        const hName = resolveTeamByVal(homeSel.value, state.teams[1]).name;
+        userTeamSel.options[0].text = `AWAY: ${aName}`;
+        userTeamSel.options[1].text = `HOME: ${hName}`;
+      };
+      const setMode = (m) => {
+        selectedMode = m;
+        mode2pBtn.classList.toggle("selected", m === "2p");
+        modeCpuBtn.classList.toggle("selected", m === "cpu");
+        cpuOptsEl.classList.toggle("hidden", m !== "cpu");
+      };
+
+      mode2pBtn.onclick = () => setMode("2p");
+      modeCpuBtn.onclick = () => setMode("cpu");
+      awaySel.onchange = syncUserTeamLabels;
+      homeSel.onchange = syncUserTeamLabels;
+
       document.getElementById("ng-start-btn").onclick = () => {
-        const aVal = document.getElementById("ng-away").value;
-        const hVal = document.getElementById("ng-home").value;
-        const aTeam = aVal === "__CUR0__" ? state.teams[0] : all.find(p => p.id === aVal) || state.teams[0];
-        const hTeam = hVal === "__CUR1__" ? state.teams[1] : all.find(p => p.id === hVal) || state.teams[1];
+        const aTeam = resolveTeamByVal(awaySel.value, state.teams[0]);
+        const hTeam = resolveTeamByVal(homeSel.value, state.teams[1]);
         const toss = document.getElementById("ng-toss").value;
         const rec = toss === "rand" ? rand(2) - 1 : parseInt(toss, 10);
         const rollW = document.getElementById("ng-weather").checked;
         const ticksPerQ = parseInt(document.getElementById("ng-ticks").value, 10) || 25;
-        state = createInitialState(aTeam, hTeam, ticksPerQ);
+        const userTeam = parseInt(userTeamSel.value, 10) === 1 ? 1 : 0;
+        const cpuSpeed = document.getElementById("ng-cpu-speed").value || "normal";
+
+        cpuPaused = false;
+        state = createInitialState(aTeam, hTeam, ticksPerQ, selectedMode, userTeam, cpuSpeed);
         state.stats[0].drives = 0; // Opening kickoff will start drive #1
         if (rollW) {
           const wr = rand(8);
@@ -3329,7 +3630,10 @@
             state.teams[ti][qk].inMod = d <= 2 ? -3 : d <= 4 ? 0 : 3;
           }
         }));
-        addLog(`COIN TOSS: ${state.teams[rec].abbr} receives! ${ticksPerQ} ticks/Q • Weather: ${getWeatherObj().name}.`, "flag", "START");
+        const modeNote = selectedMode === "cpu"
+          ? `1-Player vs CPU (You: ${state.teams[userTeam].abbr}, CPU: ${state.teams[1 - userTeam].abbr}) • `
+          : "";
+        addLog(`${modeNote}COIN TOSS: ${state.teams[rec].abbr} receives! ${ticksPerQ} ticks/Q • Weather: ${getWeatherObj().name}.`, "flag", "START");
         closeModal();
         saveState();
         render();
@@ -3531,6 +3835,7 @@
     }
 
     function render() {
+      if (suppressRender) return;
       const app = document.getElementById("app");
       const content =
         state.activeTab === "play" ? renderPlayTab() :
@@ -3539,6 +3844,7 @@
         renderRulesTab();
       app.innerHTML = renderScoreboard() + content;
       bindDynamicInputs();
+      scheduleCpuIfNeeded();
     }
 
     function bindDynamicInputs() {
@@ -3546,6 +3852,12 @@
       if (wSel) wSel.onchange = () => {
         state.weather = wSel.value;
         addLog(`Weather set to ${getWeatherObj().name}.`, "flag", "WTH");
+        saveState(); render();
+      };
+      const cpuSpdSel = document.getElementById("cpu-speed-select");
+      if (cpuSpdSel) cpuSpdSel.onchange = () => {
+        if (!CPU_SPEED_OPTIONS.includes(cpuSpdSel.value)) return;
+        state.cpuSpeed = cpuSpdSel.value;
         saveState(); render();
       };
       const tqSel = document.getElementById("ticks-per-q-select");
@@ -3779,9 +4091,22 @@
         addLog(`Saved "${t.name}" to your custom team presets!`, "flag", "SAVE");
         saveState(); render();
       }
-      else if (act === "open-tip") showTipModal(btn.dataset.tip);
-      else if (act === "open-tour") showTourModal(0);
-      else if (act === "tour-step") showTourModal(parseInt(btn.dataset.step, 10) || 0);
+      else if (act === "cpu-toggle-pause") {
+        cpuPaused = !cpuPaused;
+        if (cpuPaused) stopCpuTimer();
+        render();
+      }
+      else if (act === "cpu-step") {
+        stopCpuTimer();
+        cpuPaused = true;
+        executeSingleCpuStep();
+      }
+      else if (act === "cpu-sim-drive") {
+        simCpuUntilUserControl();
+      }
+      else if (act === "open-tip") { stopCpuTimer(); showTipModal(btn.dataset.tip); }
+      else if (act === "open-tour") { stopCpuTimer(); showTourModal(0); }
+      else if (act === "tour-step") { stopCpuTimer(); showTourModal(parseInt(btn.dataset.step, 10) || 0); }
       else if (act === "dismiss-welcome") {
         welcomeDismissed = true;
         try { localStorage.setItem(WELCOME_KEY, "1"); } catch {}
