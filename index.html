@@ -42,9 +42,9 @@
     // 1. EXACT PIGSKIN v1.0 RULESET CONSTANTS (Calibrated on 10,000 games)
     // =========================================================================
     const RUN_GOOD_TABLE = [3,3,3,4,4,4,5,5,5,6,6,6,7,8,9,10,12,14,17,"BRK"];
-    const PASS_SHORT_TABLE = [2,2,3,3,4,4,4,5,5,5,6,6,7,7,8,9,10,12,14,"BRK"];
+    const PASS_SHORT_TABLE = [2,2,3,3,4,4,4,5,5,5,6,6,7,7,8,9,10,12,14,18];
     const PASS_STD_TABLE = [3,3,4,5,5,6,6,7,7,8,8,9,10,11,13,15,17,20,24,"BRK"];
-    const PASS_DEEP_TABLE = [12,13,14,15,16,17,18,19,21,22,24,26,28,30,33,36,40,45,52,"TD!"];
+    const PASS_DEEP_TABLE = [10,11,12,13,14,15,16,17,18,19,20,21,22,24,25,27,30,33,38,"BRK"];
 
     const DD_OPTIONS = [
       { value: "+d8", label: "+d8 (Shutdown)", sign: 1, sides: 8 },
@@ -89,18 +89,18 @@
     const TRAIT_CATALOG = {
       QB: [
         { code: "AC+", name: "Surgeon", type: "pos", desc: "+3 PT on Short & Std passes" },
-        { code: "BG+", name: "Big Arm", type: "pos", desc: "+4 Deep yds / +3 Std on 15+ roll" },
+        { code: "BG+", name: "Big Arm", type: "pos", desc: "+3 Deep yds / +2 Std on 15+ roll" },
         { code: "MB+", name: "Dual-Threat", type: "pos", desc: "QB Scramble RT jumps to 56" },
         { code: "PR+", name: "Pocket Calm", type: "pos", desc: "Sack Zone −2 (cap ±4)" },
         { code: "CL+", name: "Clutch", type: "pos", desc: "+4 PT in Q4/OT when tied or trailing" },
-        { code: "GM+", name: "Gunslinger", type: "neu", desc: "+3 Deep/Std15+ yds, TO trigger +1" },
+        { code: "GM+", name: "Gunslinger", type: "neu", desc: "+2 Deep/Std15+ yds, TO trigger +1" },
         { code: "ST-", name: "Statue", type: "neg", desc: "Sack Zone +2 (cap ±4)" },
         { code: "CK-", name: "Reckless", type: "neg", desc: "Pass TO trigger +1" },
         { code: "IN-", name: "Streaky", type: "neg", desc: "Roll d6 pregame: 1–2 −3, 3–4 0, 5–6 +3 PT" },
         { code: "RK",  name: "Rookie", type: "neu", desc: "Opt −1 PT / TO on 97 on 3rd down" },
       ],
       RB: [
-        { code: "BR+", name: "Breakaway", type: "pos", desc: "+2 Run d20 yds; 18+ = BRK!" },
+        { code: "BR+", name: "Breakaway", type: "pos", desc: "+1 Run d20 yd; 19–20 = BRK!" },
         { code: "PL+", name: "Bruiser", type: "pos", desc: "+1 stopped yd; +5 RT 3rd/4th≤2 or GL" },
         { code: "SC+", name: "Sure Hands", type: "pos", desc: "+3 PT on RB checkdowns" },
         { code: "WR+", name: "Workhorse", type: "pos", desc: "Immune to Heat; +2 RT Q4 lead" },
@@ -109,11 +109,11 @@
         { code: "RK",  name: "Rookie", type: "neu", desc: "Raw Year-1 experience badge" },
       ],
       REC: [
-        { code: "DP+", name: "Deep Threat", type: "pos", desc: "+4 yds on Std & Deep catches" },
-        { code: "YC+", name: "YAC Monster", type: "pos", desc: "+2 yds on all catches" },
+        { code: "DP+", name: "Deep Threat", type: "pos", desc: "+3 yds on Std & Deep catches" },
+        { code: "YC+", name: "YAC Monster", type: "pos", desc: "+1 yd on all catches" },
         { code: "RZ+", name: "Red Zone", type: "pos", desc: "+6 PT inside Opp 20" },
         { code: "SH+", name: "Sure Hands", type: "pos", desc: "+4 PT on catches" },
-        { code: "TH+", name: "Target Hog", type: "pos", desc: "+1 d10 target pip (max 4)" },
+        { code: "TH+", name: "Target Hog", type: "pos", desc: "Auto +1 d10 target pip (max 4)" },
         { code: "CL+", name: "Clutch", type: "pos", desc: "+5 PT on 3rd/4th or Q4/OT tie/trail" },
         { code: "DR-", name: "Drops", type: "neg", desc: "−4 PT when targeted" },
         { code: "IN-", name: "Streaky", type: "neg", desc: "d20≤3: −2 yds; d20≥17: +5 yds" },
@@ -122,7 +122,7 @@
       K: [
         { code: "LG+", name: "Booming Leg", type: "pos", desc: "+4 KR on 50+ yd FGs" },
         { code: "AC+", name: "Accurate", type: "pos", desc: "+5 FG target <45 yds, PAT 97" },
-        { code: "CL+", name: "Ice Water", type: "pos", desc: "+8 FG Q4/OT tie/lead" },
+        { code: "CL+", name: "Ice Water", type: "pos", desc: "+8 FG Q4/OT tie/trail" },
         { code: "SH-", name: "Shaky", type: "neg", desc: "−5 all FGs, PAT 90" },
       ],
       OL: [
@@ -134,20 +134,21 @@
       ],
       DEF: [
         { code: "PR+", name: "Pass Rush", type: "pos", desc: "Sack Zone +2 (cap ±4)" },
-        { code: "BH+", name: "Ball Hawks", type: "pos", desc: "Pass TO triggers on mod 100+" },
+        { code: "BH+", name: "Ball Hawks", type: "pos", desc: "Opp Pass TO trigger +1 (and mod 100+)" },
         { code: "RZ+", name: "Bend-No-Break", type: "pos", desc: "+d4 DD inside own 20" },
         { code: "ST+", name: "Strip Crew", type: "pos", desc: "Opp Run Fumbles on 98–00" },
-        { code: "SW-", name: "Sloppy Tackle", type: "neg", desc: "+4 yds on opp Breakaways" },
+        { code: "SW-", name: "Sloppy Tackle", type: "neg", desc: "+3 yds on opp Breakaways" },
       ],
     };
 
     const PLAY_META = {
       RUN:      { label: "RUN", short: "Run", desc: "RB RT • Fumble 99–00", clock: "1 tick", group: "run" },
       SCRAMBLE: { label: "QB SCRAMBLE", short: "Scramble", desc: "QB RT (MB+:56)", clock: "1 tick", group: "run" },
-      SHORT:    { label: "SHORT PASS", short: "Short Pass", desc: "PT+6 • Sack 94–97", clock: "1 / 0", group: "pass" },
-      STD:      { label: "STD PASS", short: "Std Pass", desc: "PT−3 • Sack 91–97", clock: "1 / 0", group: "pass" },
-      DEEP:     { label: "DEEP PASS", short: "Deep Pass", desc: "PT−19 • Sack 89–95", clock: "1 / 0", group: "pass" },
-      SIDELINE: { label: "SIDELINE PASS", short: "Sideline", desc: "PT−8 • Stops clock!", clock: "0 ticks", group: "pass" },
+      KNEEL:    { label: "QB KNEEL", short: "Kneel", desc: "Victory Formation (−1 yd, safe)", clock: "1 tick", group: "run" },
+      SHORT:    { label: "SHORT PASS", short: "Short Pass", desc: "PT+6 • Sack 94+", clock: "1 / 0", group: "pass" },
+      STD:      { label: "STD PASS", short: "Std Pass", desc: "PT−3 • Sack 91+", clock: "1 / 0", group: "pass" },
+      DEEP:     { label: "DEEP PASS", short: "Deep Pass", desc: "PT−28 • Sack 89+", clock: "1 / 0", group: "pass" },
+      SIDELINE: { label: "SIDELINE PASS", short: "Sideline", desc: "PT−8 • Stops clk in 2-Min (≤4t)", clock: "0t (≤4t) / 1t", group: "pass" },
       PUNT:     { label: "PUNT", short: "Punt", desc: "35 + 2d6 net yds", clock: "0 ticks", group: "st" },
       FG:       { label: "FIELD GOAL", short: "FG", desc: "Dist − (KR−50)", clock: "0 ticks", group: "st" },
     };
@@ -263,22 +264,23 @@
         bullets: [
           "<strong>25 ticks (Default):</strong> Full NFL-length game (~30–40 min) with realistic scores and stats.",
           "<strong>10–15 ticks:</strong> Short Blitz game (~10–20 min) — great for learning or quick rematches.",
-          "<strong>Overtime:</strong> Tied games always go to a 10-tick OT with 2 timeouts per team.",
+          "<strong>Overtime:</strong> Tied games go to a 15-tick OT (2 timeouts each) where both teams get a possession unless the defense scores a TD or safety.",
         ],
       },
       "house-rules": {
         cat: "Optional Switches",
-        title: "Home Field & Rookie Rules",
-        body: "Two optional realism toggles you can turn on or off at any point in a game.",
+        title: "Home Field, Rookie & RB Rotation",
+        body: "Three optional realism toggles you can turn on or off at any point in a game.",
         bullets: [
-          "<strong>Home Field (+2 Q4):</strong> Gives the home team +2 PT and +2 RT in the 4th quarter and overtime to capture late-game crowd energy.",
-          "<strong>Rookie (−1 PT):</strong> Adds growing pains to QBs tagged with the amber <strong>RK</strong> badge (−1 PT and slightly wider 3rd-down turnover zone).",
+          "<strong>Home Field (+2 Q4/OT):</strong> Gives the home team +2 PT/RT in Q4 & OT and −2 PT to away teams on 3rd down.",
+          "<strong>Rookie (−1 PT):</strong> Adds growing pains to QBs tagged with the amber <strong>RK</strong> badge (−1 PT and wider 3rd-down turnover zone).",
+          "<strong>RB2 Rotation:</strong> Automatically rotates in your backup RB for ~30% of non-short-yardage Auto-Roll & CPU carries so RB depth matters and RB1 stats stay realistic.",
         ],
       },
       "tick-monitor": {
         cat: "Clock Management",
         title: "How the Tick Monitor Works",
-        body: "Each numbered box is one clock tick. Completed passes, runs, sacks, and turnovers use 1 tick — while incomplete passes, Sideline Passes, flags, punts, and field goals use 0 ticks!",
+        body: "Each numbered box is one clock tick. Runs, kneels, sacks, turnovers, and completed passes use 1 tick — while incomplete passes, flags, punts, FGs, and 2-Minute Sideline Passes (final 4 ticks of Q2/Q4/OT) use 0 ticks!",
         bullets: [
           "<strong>Orange Box (4 ticks left):</strong> Marks the <strong>2-Minute Warning</strong> in Q2 and Q4.",
           "<strong>Timeouts (TO):</strong> Click a team's orange <strong>TO</strong> badge on the scoreboard (3 per half) to restore 1 tick after a running-clock play.",
@@ -340,7 +342,7 @@
         title: "PT, RT, KR & Selectable Traits",
         body: "Every player's core number is simply their target on a d100 roll — higher numbers mean better players!",
         bullets: [
-          "<strong>PT (Pass Target):</strong> QB accuracy baseline (~58–71). Short passes add +6, Std −3, Deep −19, Sideline −8.",
+          "<strong>PT (Pass Target):</strong> QB accuracy baseline (~58–71). Short passes add +6, Std −3, Deep −28, Sideline −8.",
           "<strong>RT (Run Target):</strong> RB (or QB Scramble) success target (~46–57). <strong>KR</strong> is Kicker Range (~47–55; higher makes long FGs easier).",
           "<strong>Traits:</strong> Click any checkbox to toggle green bonuses, amber trade-offs/rookies, or red flaws. Check <em>Show all trait effects</em> to see every rule inline.",
         ],
@@ -351,7 +353,7 @@
         body: "When a pass is completed, a d10 decides which player caught the ball based on how many pips (1–10) they own.",
         bullets: [
           "<strong>10 Total Pips:</strong> Spread 10 pips across WR1, WR2, WR3, TE, and RB Checkdowns (e.g., 4 pips = numbers 1–4 = 40% of targets).",
-          "<strong>Receiver Traits:</strong> Traits like <strong>SH+</strong> (+4 PT), <strong>YC+</strong> (+2 yds), or <strong>DR−</strong> (−4 PT) trigger automatically whenever that receiver is targeted!",
+          "<strong>Receiver Traits:</strong> Traits like <strong>SH+</strong> (+4 PT), <strong>YC+</strong> (+1 yd), or <strong>DR−</strong> (−4 PT) trigger automatically whenever that receiver is targeted!",
         ],
       },
       "box-score": {
@@ -409,8 +411,8 @@
       {
         pill: "Step 4 of 5 • Running a Play",
         title: "Call a Play, Watch the Field & Clock",
-        body: "Pick any play from the <strong>Play Call</strong> dropdown (Run, Scramble, Short/Std/Deep/Sideline Pass, FG, or Punt) and snap the ball!",
-        example: "<strong>Clock Made Simple:</strong> Runs, sacks, turnovers, and completed passes use <strong>1 tick</strong>. Incomplete passes, <strong>Sideline Passes</strong>, flags, punts, and field goals use <strong>0 ticks</strong>!",
+        body: "Pick any play from the <strong>Play Call</strong> dropdown (Run, Scramble, Kneel, Short/Std/Deep/Sideline Pass, FG, or Punt) and snap the ball!",
+        example: "<strong>Clock Made Simple:</strong> Runs, kneels, sacks, turnovers, and completed passes use <strong>1 tick</strong>. Incomplete passes, <strong>2-Min Sideline Passes</strong> (≤4 ticks), flags, punts, and field goals use <strong>0 ticks</strong>!",
         bullets: [
           "Not sure what to call? Tap <strong>🤖 Coach</strong> on the Down & Distance card for a smart play suggestion.",
           "Check the <strong>Dice Breakdown</strong> card on the right after each play to see every die and trait bonus.",
@@ -500,6 +502,7 @@
         cpuLastReason: "",
         homeFieldAdv: false,
         rookiePenalties: false,
+        rbRotation: true,
         teams: [
           clone(awayTeam || PRESET_TEAMS[0]), // 0 = AWAY
           clone(homeTeam || PRESET_TEAMS[1]), // 1 = HOME
@@ -557,11 +560,12 @@
           if (!TICKS_PER_Q_OPTIONS.includes(state.regTicksPerQ)) {
             state.regTicksPerQ = (state.quarter <= 4 && TICKS_PER_Q_OPTIONS.includes(state.ticksPerQ)) ? state.ticksPerQ : 25;
           }
-          if (!state.ticksPerQ) state.ticksPerQ = state.quarter === 5 ? 10 : state.regTicksPerQ;
+          if (!state.ticksPerQ) state.ticksPerQ = state.quarter === 5 ? 15 : state.regTicksPerQ;
           if (state.gameMode !== "cpu") state.gameMode = "2p";
           if (state.userTeam !== 0 && state.userTeam !== 1) state.userTeam = 0;
           if (!CPU_SPEED_OPTIONS.includes(state.cpuSpeed)) state.cpuSpeed = "normal";
           if (typeof state.cpuLastReason !== "string") state.cpuLastReason = "";
+          if (typeof state.rbRotation !== "boolean") state.rbRotation = true;
         }
       }
     } catch {}
@@ -715,8 +719,8 @@
     }
 
     function computeSackZone(play, offTeam, defTeam, qb) {
-      if (play === "RUN" || play === "SCRAMBLE" || play === "PUNT" || play === "FG") return null;
-      const base = play === "SHORT" ? [94, 97] : play === "DEEP" ? [89, 95] : [91, 97];
+      if (play === "RUN" || play === "SCRAMBLE" || play === "KNEEL" || play === "PUNT" || play === "FG") return null;
+      const base = play === "SHORT" ? [94, 97] : play === "DEEP" ? [89, 94] : [91, 97];
       let shift = 0; // positive = harder / wider sack zone (lowers start)
       if (hasTrait(defTeam.defTraits, "PR+")) shift += 2;
       if (hasTrait(offTeam.olTraits, "PB+")) shift -= 2;
@@ -729,12 +733,16 @@
       return { start, end, shift };
     }
 
-    function computePreSnapModifiers(play, offIdx, recKeyOverride = null) {
+    function isSidelineClockStop() {
+      return (state.quarter === 2 || state.quarter >= 4) && ticksRemaining() <= 4;
+    }
+
+    function computePreSnapModifiers(play, offIdx, recKeyOverride = null, rbKeyOverride = null) {
       const dfnIdx = 1 - offIdx;
       const offTeam = state.teams[offIdx];
       const defTeam = state.teams[dfnIdx];
       const qbKey = state.activeQB[offIdx];
-      const rbKey = state.activeRB[offIdx];
+      const rbKey = rbKeyOverride || state.activeRB[offIdx];
       const qb = offTeam[qbKey];
       const rb = offTeam[rbKey];
       const mods = [];
@@ -744,7 +752,7 @@
       const shortGL = (state.down >= 3 && state.togo <= 2) || state.yl >= 95;
       const inRZ = state.yl >= 80;
 
-      if (play === "RUN" || play === "SCRAMBLE") {
+      if (play === "RUN" || play === "SCRAMBLE" || play === "KNEEL") {
         let rt = play === "SCRAMBLE" ? (hasTrait(qb.traits, "MB+") ? 56 : (qb.rt || 46)) : rb.rt;
         if (play === "SCRAMBLE" && hasTrait(qb.traits, "MB+")) mods.push("QB MB+: RT 56");
         if (play === "RUN") {
@@ -752,10 +760,10 @@
           if (hasTrait(offTeam.olTraits, "RB-")) { rt -= 3; mods.push("OL RB−: −3"); }
           if (hasTrait(rb.traits, "PL+") && shortGL) { rt += 5; mods.push("RB PL+: +5 (short/GL)"); }
           if (hasTrait(rb.traits, "GL-") && shortGL) { rt -= 4; mods.push("RB GL−: −4 (short/GL)"); }
-          if (state.weather === "heat" && q === 4 && !hasTrait(rb.traits, "WR+")) { rt -= 3; mods.push("Heat Q4: −3"); }
-          if (hasTrait(rb.traits, "WR+") && q === 4 && leading) { rt += 2; mods.push("RB WR+: +2 (Q4 lead)"); }
+          if (state.weather === "heat" && q >= 4 && !hasTrait(rb.traits, "WR+")) { rt -= 3; mods.push("Heat Q4: −3"); }
+          if (hasTrait(rb.traits, "WR+") && q >= 4 && leading) { rt += 2; mods.push("RB WR+: +2 (Q4 lead)"); }
         }
-        if (state.homeFieldAdv && offIdx === 1 && q === 4) { rt += 2; mods.push("Home Q4: +2"); }
+        if (state.homeFieldAdv && offIdx === 1 && q >= 4) { rt += 2; mods.push("Home Q4/OT: +2"); }
         let fumStart = 99;
         if (play === "RUN" && hasTrait(rb.traits, "BF-")) { fumStart = 98; mods.push("BF−: Fum 98+"); }
         if (state.weather === "rain") { fumStart = Math.min(fumStart, 98); mods.push("Rain: Fum 98+"); }
@@ -765,8 +773,9 @@
 
       // PASS PLAYS
       let pt = qb.pt;
-      const offset = play === "SHORT" ? 6 : play === "STD" ? -3 : play === "DEEP" ? -19 : -8;
+      const offset = play === "SHORT" ? 6 : play === "STD" ? -3 : play === "DEEP" ? -28 : -8;
       pt += offset;
+      if (state.yl >= 90) { pt -= 4; mods.push("Goal-Line D (Opp 10): −4"); }
       if (hasTrait(qb.traits, "AC+") && (play === "SHORT" || play === "STD")) { pt += 3; mods.push("QB AC+: +3"); }
       if (hasTrait(qb.traits, "CL+") && q >= 4 && tiedOrTrailing) { pt += 4; mods.push("QB CL+: +4"); }
       if (hasTrait(qb.traits, "IN-") && qb.inMod) { pt += qb.inMod; mods.push(`QB IN−: ${qb.inMod > 0 ? "+" : ""}${qb.inMod}`); }
@@ -774,7 +783,7 @@
       if (state.weather === "dome") { pt += 2; mods.push("Dome: +2"); }
       if (state.weather === "wind" && play === "DEEP") { pt -= 10; mods.push("Wind Deep: −10"); }
       if (state.weather === "rain") { pt -= 6; mods.push("Rain: −6"); }
-      if (state.homeFieldAdv && offIdx === 1 && q === 4) { pt += 2; mods.push("Home Q4: +2"); }
+      if (state.homeFieldAdv && offIdx === 1 && q >= 4) { pt += 2; mods.push("Home Q4/OT: +2"); }
       if (state.homeFieldAdv && offIdx === 0 && state.down === 3) { pt -= 2; mods.push("Away 3rd Down: −2"); }
 
       if (recKeyOverride) {
@@ -794,12 +803,12 @@
       const sackZone = computeSackZone(play, offTeam, defTeam, qb);
       pt = clamp(pt, 8, sackZone.start - 1);
 
-      let toRaw = play === "SHORT" ? 99 : play === "DEEP" ? 96 : 98;
+      let toRaw = play === "SHORT" ? 99 : play === "DEEP" ? 95 : 98;
       let toMod = play === "SHORT" ? 102 : 101;
       if (hasTrait(qb.traits, "GM+")) { toRaw -= 1; mods.push(`GM+: TO ${toRaw}–00`); }
       if (hasTrait(qb.traits, "CK-")) { toRaw -= 1; mods.push(`CK−: TO ${toRaw}–00`); }
       if (hasTrait(qb.traits, "RK") && state.rookiePenalties && state.down === 3) { toRaw = Math.min(toRaw, 97); mods.push("RK 3rd: TO 97+"); }
-      if (hasTrait(defTeam.defTraits, "BH+")) { toMod = Math.min(toMod, 100); mods.push("DEF BH+: TO mod 100+"); }
+      if (hasTrait(defTeam.defTraits, "BH+")) { toRaw -= 1; toMod = Math.min(toMod, 100); mods.push(`DEF BH+: TO ${toRaw}–00 / mod 100+`); }
 
       return { target: pt, fumStart: null, mods, qb, rb, qbKey, rbKey, sackZone, toRaw, toMod };
     }
@@ -845,6 +854,16 @@
       return 95;
     }
 
+    function computeTwoPtTarget(type, tIdx) {
+      const oldYl = state.yl, oldDown = state.down, oldTogo = state.togo;
+      state.yl = 98; state.down = 4; state.togo = 2;
+      const pre = computePreSnapModifiers(type === "2RUN" ? "RUN" : "SHORT", tIdx);
+      state.yl = oldYl; state.down = oldDown; state.togo = oldTogo;
+      // Realistic NFL ~48% 2-pt conversion compression (Run −5, Short Pass −18 on top of Opp 10 −4 = PT − 16)
+      const adj = type === "2RUN" ? -5 : -18;
+      return clamp(pre.target + adj, 15, 85);
+    }
+
     // =========================================================================
     // 4. GAME ENGINE — RESOLUTION (AUTO OR MANUAL DICE)
     // =========================================================================
@@ -882,11 +901,18 @@
     }
 
     function startNewDrive(teamIdx, yl) {
+      // In OT, if both teams already possessed the ball and score isn't tied when possession changes, the trailing team failed to answer!
+      if (state.quarter === 5 && state.otPossessions[0] && state.otPossessions[1] && state.score[0] !== state.score[1]) {
+        const winIdx = state.score[0] > state.score[1] ? 0 : 1;
+        state.phase = "FINAL";
+        addLog(`FINAL (OT)! ${state.teams[winIdx].abbr} holds on to win ${state.score[0]}–${state.score[1]}!`, "td", "FINAL");
+        return;
+      }
       state.off = teamIdx;
       state.yl = clamp(yl, 1, 99);
       state.down = 1;
       state.togo = Math.min(10, 100 - state.yl);
-      if (state.selectedPlay === "FG" || state.selectedPlay === "PUNT") state.selectedPlay = "RUN";
+      if (state.selectedPlay === "FG" || state.selectedPlay === "PUNT" || state.selectedPlay === "KNEEL") state.selectedPlay = "RUN";
       state.stats[teamIdx].drives += 1;
       state.drive = { team: teamIdx, startYl: state.yl, plays: 0, yds: 0 };
       if (state.quarter === 5) state.otPossessions[teamIdx] = true;
@@ -935,7 +961,7 @@
       } else if (state.quarter === 4) {
         if (state.score[0] === state.score[1]) {
           state.phase = "OT_INTRO";
-          addLog(`END OF Q4 TIED ${state.score[0]}–${state.score[1]}! Ready for Overtime (10 ticks).`, "flag", "OT");
+          addLog(`END OF Q4 TIED ${state.score[0]}–${state.score[1]}! Ready for Overtime (15 ticks).`, "flag", "OT");
         } else {
           state.phase = "FINAL";
           addLog(`FINAL — ${state.teams[0].abbr} ${state.score[0]}, ${state.teams[1].abbr} ${state.score[1]}!`, "td", "FINAL");
@@ -966,13 +992,13 @@
       pushHistory();
       state.quarter = 5;
       state.ticksUsed = 0;
-      state.ticksPerQ = 10;
+      state.ticksPerQ = 15;
       state.timeouts = [2, 2];
       state.otPossessions = [false, false];
       state.kickTeam = 1 - receiverIdx;
       state.off = receiverIdx;
       state.phase = "KICKOFF";
-      addLog(`OVERTIME (10 ticks) — ${state.teams[receiverIdx].abbr} wins OT toss and receives!`, "flag", "OT");
+      addLog(`OVERTIME (15 ticks) — ${state.teams[receiverIdx].abbr} wins OT toss and receives!`, "flag", "OT");
       saveState();
       render();
     }
@@ -988,12 +1014,28 @@
       render();
     }
 
-    function checkOtWinAfterScore(scoringTeam) {
+    function checkOtWinAfterScore(scoringTeam, opts = {}) {
       if (state.quarter !== 5) return false;
-      // Both teams had possession or defense scored TD/Safety
-      if (state.otPossessions[0] && state.otPossessions[1] && state.score[0] !== state.score[1]) {
+      // Defensive TD (Pick-6) or Safety ends OT immediately regardless of possessions
+      if (opts.isDefScore && state.score[scoringTeam] > state.score[1 - scoringTeam]) {
         state.phase = "FINAL";
-        addLog(`WALK-OFF IN OT! ${state.teams[scoringTeam].abbr} wins ${state.score[0]}–${state.score[1]}!`, "td", "FINAL");
+        addLog(`WALK-OFF IN OT! ${state.teams[scoringTeam].abbr} defense wins it ${state.score[0]}–${state.score[1]}!`, "td", "FINAL");
+        return true;
+      }
+      // Before PAT on an offensive TD: only walk off if both teams possessed AND scoring team now LEADS!
+      if (opts.beforePat) {
+        if (state.otPossessions[0] && state.otPossessions[1] && state.score[scoringTeam] > state.score[1 - scoringTeam]) {
+          state.phase = "FINAL";
+          addLog(`WALK-OFF TD IN OT! ${state.teams[scoringTeam].abbr} wins ${state.score[0]}–${state.score[1]}!`, "td", "FINAL");
+          return true;
+        }
+        return false;
+      }
+      // After PAT or FG: if both teams have possessed and score is no longer tied, game ends!
+      if (state.otPossessions[0] && state.otPossessions[1] && state.score[0] !== state.score[1]) {
+        const winIdx = state.score[0] > state.score[1] ? 0 : 1;
+        state.phase = "FINAL";
+        addLog(`WALK-OFF IN OT! ${state.teams[winIdx].abbr} wins ${state.score[0]}–${state.score[1]}!`, "td", "FINAL");
         return true;
       }
       return false;
@@ -1013,6 +1055,39 @@
       const rb = offTeam[rbKey];
       const startYl = state.yl;
       const startAbs = toAbs(offIdx, startYl);
+
+      // 0) VICTORY FORMATION (QB KNEEL) — 0% risk, −1 yd, 1 tick
+      if (play === "KNEEL") {
+        const loss = state.yl > 1 ? 1 : 0;
+        const qbStat = state.stats[offIdx].players[qbKey];
+        state.stats[offIdx].plays += 1;
+        state.drive.plays += 1;
+        state.stats[offIdx].rushAtt += 1;
+        qbStat.rAtt += 1;
+        state.stats[offIdx].rushYds -= loss;
+        qbStat.rYds -= loss;
+        state.drive.yds -= loss;
+        state.yl = Math.max(1, state.yl - loss);
+        state.togo += loss;
+        state.down += 1;
+        const headline = `VICTORY FORMATION: ${qb.name} takes a knee (${loss ? "−1 yd" : "0 yds"}).`;
+        state.lastVisual = { fromAbs: startAbs, toAbs: toAbs(offIdx, state.yl), type: "norm", label: "KNEEL" };
+        state.lastPlay = {
+          title: "QB KNEEL",
+          headline,
+          dice: [{ label: "Kneel", val: loss ? "−1y" : "0y", sub: "No risk" }],
+          mods: ["Victory Formation • 0% fumble/flag risk"],
+          clock: "1 tick",
+          kind: "norm",
+        };
+        addLog(`🧎 ${headline} → ${state.down <= 4 ? `${ordinal(state.down)} & ${state.togo} at ${formatSpot(offIdx, state.yl)}` : (ticksRemaining() <= 1 && state.quarter === 4 ? "CLOCK EXPIRES!" : "TURNOVER ON DOWNS!")}`, "norm", "KNL");
+        applyTickCost(1);
+        if (state.phase === "NORMAL") checkTurnoverOnDowns(offIdx);
+        saveState();
+        render();
+        return;
+      }
+
       const isRun = play === "RUN" || play === "SCRAMBLE";
 
       const rawStr = manual && manual.d100 !== undefined ? String(manual.d100).trim() : "";
@@ -1110,13 +1185,21 @@
 
       // 3) RUN OR QB SCRAMBLE
       if (isRun) {
-        const pre = computePreSnapModifiers(play, offIdx);
-        const runner = play === "SCRAMBLE" ? qb : rb;
-        const rStat = play === "SCRAMBLE" ? state.stats[offIdx].players[qbKey] : state.stats[offIdx].players[rbKey];
+        // Optional RB2 relief rotation (30% of non-short-yardage Auto-Roll / CPU carries)
+        let runRbKey = rbKey;
+        const shortGL = (state.down >= 3 && state.togo <= 2) || state.yl >= 95;
+        if (play === "RUN" && !manual && state.rbRotation && rbKey === "rb1" && !shortGL && offTeam.rb2 && rand(10) <= 3) {
+          runRbKey = "rb2";
+          extraMods.push(`RB2 Rotation: ${offTeam.rb2.name}`);
+        }
+        const runRb = offTeam[runRbKey];
+        const pre = computePreSnapModifiers(play, offIdx, null, runRbKey);
+        const runner = play === "SCRAMBLE" ? qb : runRb;
+        const rStat = play === "SCRAMBLE" ? state.stats[offIdx].players[qbKey] : state.stats[offIdx].players[runRbKey];
         state.stats[offIdx].rushAtt += 1;
         rStat.rAtt += 1;
         extraMods.unshift(...pre.mods);
-        dice.push({ label: "Target RT", val: pre.target, sub: play === "SCRAMBLE" ? qb.name.split(" ")[0] : rb.name.split(" ")[0] });
+        dice.push({ label: "Target RT", val: pre.target, sub: play === "SCRAMBLE" ? qb.name.split(" ")[0] : runRb.name.split(" ")[0] });
 
         // Fumble check
         if (raw >= pre.fumStart || mod >= 101) {
@@ -1129,7 +1212,7 @@
             rStat.fum += 1;
             recordDriveEnd("FUMBLE");
             const spot = formatSpot(offIdx, state.yl);
-            const oppYl = clamp(100 - state.yl, 10, 90);
+            const oppYl = clamp(100 - state.yl, 1, 99);
             state.lastVisual = { fromAbs: startAbs, toAbs: toAbs(offIdx, state.yl), type: "to", label: "FUMBLE!" };
             const headline = `FUMBLE LOST by ${runner.name} at ${spot}! ${defTeam.abbr} recovers.`;
             state.lastPlay = { title: `${PLAY_META[play].short} • TURNOVER`, headline, dice, mods: extraMods, clock: "1 tick", kind: "to" };
@@ -1151,16 +1234,16 @@
         if (mod <= pre.target) {
           const yr = manual?.d20 ? clamp(parseInt(manual.d20, 10), 1, 20) : rand(20);
           const tbl = RUN_GOOD_TABLE[yr - 1];
-          if (tbl === "BRK" || (hasTrait(runner.traits, "BR+") && yr >= 18)) {
-            const b1 = rand(20), b2 = rand(8);
-            yds = 18 + b1 + b2;
+          if (tbl === "BRK" || (hasTrait(runner.traits, "BR+") && yr >= 19)) {
+            const b1 = rand(12), b2 = rand(8);
+            yds = 15 + b1 + b2;
             dice.push({ label: "d20", val: yr, sub: "BREAKAWAY!" });
-            if (hasTrait(defTeam.defTraits, "SW-")) { yds += 4; extraMods.push("DEF SW−: +4 BRK yds"); }
+            if (hasTrait(defTeam.defTraits, "SW-")) { yds += 3; extraMods.push("DEF SW−: +3 BRK yds"); }
             desc = `BREAKAWAY! ${runner.name} explodes for`;
           } else {
             yds = tbl;
             dice.push({ label: "d20", val: yr, sub: `${tbl} yds` });
-            if (play === "RUN" && hasTrait(runner.traits, "BR+")) { yds += 2; extraMods.push("RB BR+: +2 yds"); }
+            if (play === "RUN" && hasTrait(runner.traits, "BR+")) { yds += 1; extraMods.push("RB BR+: +1 yd"); }
             desc = `${runner.name} bursts for`;
           }
         } else {
@@ -1195,7 +1278,7 @@
 
       extraMods.unshift(...pre.mods);
       dice.push({ label: "Target d10", val: d10, sub: `${recKey.toUpperCase()} (${recName.split(" ").pop()})` });
-      dice.push({ label: "PT Target", val: pre.target, sub: pre.sackZone.start > pre.sackZone.end ? "No sack zone" : `Sack ${pre.sackZone.start}–${pre.sackZone.end}` });
+      dice.push({ label: "PT Target", val: pre.target, sub: `Sack ${pre.sackZone.start}+` });
 
       // 4a) Turnover Check
       if (raw >= pre.toRaw || mod >= pre.toMod) {
@@ -1222,12 +1305,20 @@
             state.patTeam = dfnIdx;
             state.phase = "PAT";
             applyTickCost(1);
-            checkOtWinAfterScore(dfnIdx);
+            checkOtWinAfterScore(dfnIdx, { isDefScore: true });
           } else {
-            const spot = clamp(state.yl + (play === "DEEP" ? 15 : 5), 5, 99);
-            const newDefYl = clamp((100 - spot) + ret, 10, 90);
-            state.lastVisual = { fromAbs: startAbs, toAbs: toAbs(offIdx, spot), type: "to", label: `INT!` };
-            const headline = `INTERCEPTED! ${qb.name} picked off targeting ${recName} (${ret}y return). ${defTeam.abbr} ball at ${formatSpot(dfnIdx, newDefYl)}.`;
+            const rawSpot = state.yl + (play === "DEEP" ? 15 : 5);
+            let newDefYl, retNote;
+            if (rawSpot >= 100) {
+              newDefYl = ret <= 12 ? 20 : clamp(ret, 20, 99);
+              retNote = newDefYl === 20 ? "EZ Touchback → Own 20" : `${ret}y EZ return`;
+            } else {
+              newDefYl = clamp((100 - rawSpot) + ret, 1, 99);
+              retNote = `${ret}y return`;
+            }
+            const spotVis = clamp(rawSpot, 5, 99);
+            state.lastVisual = { fromAbs: startAbs, toAbs: toAbs(offIdx, spotVis), type: "to", label: `INT!` };
+            const headline = `INTERCEPTED! ${qb.name} picked off targeting ${recName} (${retNote}). ${defTeam.abbr} ball at ${formatSpot(dfnIdx, newDefYl)}.`;
             state.lastPlay = { title: `${PLAY_META[play].short} • INT`, headline, dice, mods: extraMods, clock: "1 tick", kind: "to" };
             addLog(`🛑 ${headline}`, "to", "INT");
             startNewDrive(dfnIdx, newDefYl);
@@ -1249,7 +1340,7 @@
             state.stats[offIdx].toDrives += 1;
             qbStat.fum += 1;
             recordDriveEnd("STRIP-SACK");
-            const oppYl = clamp(100 - Math.max(1, state.yl - sYds), 10, 90);
+            const oppYl = clamp(100 - Math.max(1, state.yl - sYds), 1, 99);
             const headline = `STRIP-SACK! ${qb.name} loses ball (−${sYds} yds). ${defTeam.abbr} ball at ${formatSpot(dfnIdx, oppYl)}!`;
             state.lastVisual = { fromAbs: startAbs, toAbs: toAbs(offIdx, Math.max(1, state.yl - sYds)), type: "to", label: "STRIP!" };
             state.lastPlay = { title: "STRIP-SACK", headline, dice, mods: extraMods, clock: "1 tick", kind: "to" };
@@ -1279,8 +1370,8 @@
         }
       }
 
-      // 4b) Sack Zone
-      if (mod >= pre.sackZone.start && mod <= pre.sackZone.end) {
+      // 4b) Sack Zone (any non-TO modified roll >= sackZone.start; prevents +DD skip-over bug!)
+      if (mod >= pre.sackZone.start) {
         const sYds = (manual?.d6 ? clamp(parseInt(manual.d6, 10), 1, 6) : rand(6)) + 3;
         dice.push({ label: "Sack Loss", val: `−${sYds}`, sub: "d6+3" });
         state.stats[offIdx].sacks += 1;
@@ -1302,13 +1393,10 @@
         const yr = manual?.d20 ? clamp(parseInt(manual.d20, 10), 1, 20) : rand(20);
         const tbl = table[yr - 1];
         let yds = 0;
-        if (tbl === "TD!") {
-          yds = 100;
-          dice.push({ label: "d20", val: yr, sub: "TD BOMB!" });
-        } else if (tbl === "BRK") {
-          yds = 22 + rand(20) + rand(10);
-          dice.push({ label: "d20", val: yr, sub: "BREAKAWAY!" });
-          if (hasTrait(defTeam.defTraits, "SW-")) { yds += 4; extraMods.push("DEF SW−: +4 BRK yds"); }
+        if (tbl === "BRK") {
+          yds = play === "DEEP" ? (24 + rand(20) + rand(8)) : (18 + rand(12) + rand(8));
+          dice.push({ label: "d20", val: yr, sub: play === "DEEP" ? "DEEP BOMB!" : "BREAKAWAY!" });
+          if (hasTrait(defTeam.defTraits, "SW-")) { yds += 3; extraMods.push("DEF SW−: +3 BRK yds"); }
         } else {
           yds = tbl;
           dice.push({ label: "d20", val: yr, sub: `${tbl} yds` });
@@ -1316,16 +1404,16 @@
 
         if (yds < 100) {
           if (hasTrait(qb.traits, "BG+") && (play === "DEEP" || (play === "STD" && yr >= 15))) {
-            const b = play === "DEEP" ? 4 : 3; yds += b; extraMods.push(`QB BG+: +${b} yds`);
+            const b = play === "DEEP" ? 3 : 2; yds += b; extraMods.push(`QB BG+: +${b} yds`);
           }
           if (hasTrait(qb.traits, "GM+") && (play === "DEEP" || (play === "STD" && yr >= 15))) {
-            yds += 3; extraMods.push("QB GM+: +3 yds");
+            yds += 2; extraMods.push("QB GM+: +2 yds");
           }
           if (hasTrait(recTraits, "DP+") && (play === "STD" || play === "DEEP")) {
-            yds += 4; extraMods.push("REC DP+: +4 yds");
+            yds += 3; extraMods.push("REC DP+: +3 yds");
           }
           if (hasTrait(recTraits, "YC+")) {
-            yds += 2; extraMods.push("REC YC+: +2 yds");
+            yds += 1; extraMods.push("REC YC+: +1 yd");
           }
           if (hasTrait(recTraits, "IN-")) {
             if (yr <= 3) { yds = Math.max(0, yds - 2); extraMods.push("REC IN−: −2 yds"); }
@@ -1333,8 +1421,11 @@
           }
         }
 
-        const clockCost = isSideline ? 0 : 1;
-        if (isSideline) extraMods.push("Sideline Pass: Clock STOPS (0 ticks)");
+        const sidelineStops = isSideline && isSidelineClockStop();
+        const clockCost = sidelineStops ? 0 : 1;
+        if (isSideline) {
+          extraMods.push(sidelineStops ? "Sideline (2-Min): Clock STOPS (0 ticks)" : "Sideline (Outside 2-Min): Clock runs (1 tick)");
+        }
 
         const gain = state.yl + yds >= 100 ? (100 - state.yl) : yds;
         state.stats[offIdx].passYds += gain;
@@ -1359,7 +1450,7 @@
           state.patTeam = offIdx;
           state.phase = "PAT";
           applyTickCost(clockCost);
-          checkOtWinAfterScore(offIdx);
+          checkOtWinAfterScore(offIdx, { beforePat: true });
         } else {
           state.yl += gain;
           let fdText = "";
@@ -1420,7 +1511,7 @@
         state.patTeam = offIdx;
         state.phase = "PAT";
         applyTickCost(1);
-        checkOtWinAfterScore(offIdx);
+        checkOtWinAfterScore(offIdx, { beforePat: true });
       } else if (state.yl + yds <= 0) {
         state.stats[dfnIdx].safeties += 1;
         addScore(dfnIdx, 2);
@@ -1433,7 +1524,7 @@
         state.yl = 20;
         state.phase = "FREEKICK";
         applyTickCost(1);
-        checkOtWinAfterScore(dfnIdx);
+        checkOtWinAfterScore(dfnIdx, { isDefScore: true });
       } else {
         state.yl += gain;
         let fdText = "";
@@ -1472,7 +1563,7 @@
         state.yl = 20;
         state.phase = "FREEKICK";
         applyTickCost(1);
-        checkOtWinAfterScore(dfnIdx);
+        checkOtWinAfterScore(dfnIdx, { isDefScore: true });
       } else {
         state.yl -= sYds;
         state.togo += sYds;
@@ -1490,7 +1581,7 @@
       if (state.down > 4 && state.phase === "NORMAL") {
         const dfnIdx = 1 - offIdx;
         recordDriveEnd("DOWNS");
-        const oppYl = clamp(100 - state.yl, 10, 90);
+        const oppYl = clamp(100 - state.yl, 1, 99);
         addLog(`🔄 TURNOVER ON DOWNS! ${state.teams[dfnIdx].abbr} takes over at ${formatSpot(dfnIdx, oppYl)}.`, "to", "DOWNS");
         startNewDrive(dfnIdx, oppYl);
       }
@@ -1518,7 +1609,7 @@
 
       let oppYl, tbText = "";
       if (newYl >= 100) { oppYl = 20; tbText = " (Touchback → Own 20)"; }
-      else oppYl = clamp(100 - newYl, 8, 92);
+      else oppYl = clamp(100 - newYl, 1, 99);
 
       const headline = `${state.teams[offIdx].abbr} punts (${note})${tbText}. ${state.teams[dfnIdx].abbr} starts at ${formatSpot(dfnIdx, oppYl)}.`;
       state.lastVisual = { fromAbs: startAbs, toAbs: toAbs(dfnIdx, oppYl), type: "kick", label: `PUNT` };
@@ -1605,23 +1696,21 @@
           state.lastPlay = { title: "PAT MISSED", headline: `${team.k.name} pushes the extra point wide!`, dice: [{ label: "d100", val: r, sub: `≤${tgt}` }], mods: [], clock: "0 ticks", kind: "to" };
         }
       } else {
-        // 2-pt conversion from Opp 2 (Run or Short Pass)
+        // 2-pt conversion from Opp 2 (calibrated ~48% NFL goal-line target)
         state.stats[tIdx].twoPtA += 1;
-        const oldYl = state.yl, oldDown = state.down, oldTogo = state.togo;
-        state.yl = 98; state.down = 4; state.togo = 2;
-        const pre = computePreSnapModifiers(type === "2RUN" ? "RUN" : "SHORT", tIdx);
+        const tgt = computeTwoPtTarget(type, tIdx);
         const r = rand(100);
         const dd = rollDD(state.teams[dIdx].dd);
-        const ok = r + dd <= pre.target;
-        state.yl = oldYl; state.down = oldDown; state.togo = oldTogo;
+        const ok = r + dd <= tgt;
+        const ddStr = dd >= 0 ? `+${dd}` : `${dd}`;
         if (ok) {
           state.stats[tIdx].twoPtM += 1;
           addScore(tIdx, 2);
-          addLog(`🔥 2-PT CONVERSION GOOD! (${type === "2RUN" ? "Run" : "Short Pass"}: ${r}+${dd}=${r+dd} ≤ ${pre.target})`, "td", "2PT");
-          state.lastPlay = { title: "2-PT GOOD (+2)", headline: `${team.abbr} converts the 2-point try!`, dice: [{ label: "d100", val: r, sub: `mod ${r+dd}` }, { label: "Target", val: pre.target, sub: type === "2RUN" ? "Run" : "Short" }], mods: [], clock: "0 ticks", kind: "td" };
+          addLog(`🔥 2-PT CONVERSION GOOD! (${type === "2RUN" ? "Run" : "Short Pass"}: ${r}${ddStr}=${r+dd} ≤ ${tgt})`, "td", "2PT");
+          state.lastPlay = { title: "2-PT GOOD (+2)", headline: `${team.abbr} converts the 2-point try!`, dice: [{ label: "d100", val: r, sub: `mod ${r+dd}` }, { label: "Target", val: tgt, sub: type === "2RUN" ? "2-Pt Run" : "2-Pt Pass" }], mods: ["Goal-Line 2-Pt Defense"], clock: "0 ticks", kind: "td" };
         } else {
-          addLog(`🛑 2-PT CONVERSION FAILED! (${r}+${dd}=${r+dd} > ${pre.target})`, "to", "2PT");
-          state.lastPlay = { title: "2-PT FAILED", headline: `${state.teams[dIdx].abbr} stops the 2-point attempt!`, dice: [{ label: "d100", val: r, sub: `mod ${r+dd}` }, { label: "Target", val: pre.target, sub: type === "2RUN" ? "Run" : "Short" }], mods: [], clock: "0 ticks", kind: "to" };
+          addLog(`🛑 2-PT CONVERSION FAILED! (${r}${ddStr}=${r+dd} > ${tgt})`, "to", "2PT");
+          state.lastPlay = { title: "2-PT FAILED", headline: `${state.teams[dIdx].abbr} stops the 2-point attempt!`, dice: [{ label: "d100", val: r, sub: `mod ${r+dd}` }, { label: "Target", val: tgt, sub: type === "2RUN" ? "2-Pt Run" : "2-Pt Pass" }], mods: ["Goal-Line 2-Pt Defense"], clock: "0 ticks", kind: "to" };
         }
       }
 
@@ -1680,11 +1769,13 @@
         if (d20 === 20) {
           state.stats[rIdx].retTd += 1;
           addScore(rIdx, 6);
+          if (state.quarter === 5) state.otPossessions[rIdx] = true;
           state.lastVisual = { fromAbs: toAbs(rIdx, 0), toAbs: toAbs(rIdx, 100), type: "td", label: "KR TD!!" };
           state.lastPlay = { title: "KICKOFF RETURN TD!!", headline: `${state.teams[rIdx].abbr} houses the kickoff for a TOUCHDOWN!!`, dice, mods: ["0 clock ticks"], clock: "0 ticks", kind: "td" };
           addLog(`🚀 KICKOFF RETURN TD by ${state.teams[rIdx].abbr}!!`, "td", "KR TD");
           state.patTeam = rIdx;
           state.phase = "PAT";
+          checkOtWinAfterScore(rIdx, { beforePat: true });
           saveState();
           render();
           return;
@@ -1708,9 +1799,15 @@
       const q = state.quarter;
       const tLeft = ticksRemaining();
       const diff = state.score[state.off] - state.score[1 - state.off];
+      const oppTo = state.timeouts[1 - state.off];
       const offTeam = state.teams[state.off];
       const qb = offTeam[state.activeQB[state.off]];
       const style = offTeam.style;
+
+      // Victory Formation (Kneel out the final ticks when leading in Q4 and defense has no timeouts!)
+      if (q === 4 && diff > 0 && oppTo === 0 && tLeft > 0 && tLeft <= Math.min(3, 5 - state.down)) {
+        return { play: "KNEEL", reason: "Victory Formation — kneel out the clock to seal the win!" };
+      }
 
       // Buzzer-beater Field Goal at end of half/game (1 tick left)
       if ((q === 2 || q >= 4) && tLeft <= 1 && fg.dist <= 62 && fg.tgt >= 25 && (q === 2 || (diff <= 0 && diff >= -3))) {
@@ -1718,19 +1815,21 @@
       }
 
       if (state.down === 4) {
-        if (q === 5 && diff < -3) return { play: state.togo >= 8 ? "DEEP" : "STD", reason: "Overtime — need a TD to stay alive!" };
-        if (q >= 4 && tLeft <= 6 && diff < 0 && (diff < -3 || fg.tgt < 25)) return { play: state.togo >= 8 ? "DEEP" : "STD", reason: "Late comeback — go for it!" };
+        if (q === 5 && diff < -3) return { play: state.togo >= 9 ? "DEEP" : "STD", reason: "Overtime — need a TD to stay alive!" };
+        if (q >= 4 && tLeft <= 6 && diff < 0 && (diff < -3 || fg.tgt < 25)) return { play: state.togo >= 9 ? "DEEP" : "STD", reason: "Late comeback — go for it!" };
         if (state.yl >= 97 && state.togo <= 2) return { play: "RUN", reason: "Goal-to-go inches — pound it!" };
         if (state.togo <= 1 && state.yl >= 42 && state.yl <= 68) return { play: "RUN", reason: "4th & 1 analytics go-for-it!" };
         if (fg.dist <= 60 && fg.tgt >= 40) return { play: "FG", reason: `In FG range (${fg.dist} yds, ${fg.tgt}%)` };
         return { play: "PUNT", reason: "Outside FG range — pin them deep." };
       }
-      if (q >= 4 && tLeft <= 6 && diff < 0) {
+      if (q >= 4 && tLeft <= 4 && diff < 0) {
         if (tLeft <= 1 && state.yl < 70) return { play: "DEEP", reason: "Last-chance Hail Mary shot!" };
-        return { play: state.togo >= 10 ? "DEEP" : "SIDELINE", reason: "Hurry-up trailing! Stop the clock or push deep." };
+        if (state.togo >= 12) return { play: "DEEP", reason: "2-Minute hurry-up — push deep!" };
+        if (tLeft >= 2 && rand(10) <= 5) return { play: "STD", reason: "2-Minute hurry-up — attack intermediate!" };
+        return { play: "SIDELINE", reason: "2-Minute hurry-up — hit the sideline to stop the clock!" };
       }
       if (q === 2 && tLeft <= 3 && tLeft > 0 && state.yl >= 42) {
-        return { play: state.yl < 65 ? "DEEP" : "SIDELINE", reason: "2-Minute drill before halftime!" };
+        return { play: (state.yl < 65 || rand(10) <= 5) ? "STD" : "SIDELINE", reason: "2-Minute drill before halftime!" };
       }
       if (q >= 4 && tLeft <= 6 && diff > 3) return { play: "RUN", reason: "Protecting lead — chew clock ticks!" };
 
@@ -1743,20 +1842,20 @@
       }
 
       if (state.down === 1) {
-        if (style === "Run-Heavy") return r <= 6 ? { play: "RUN", reason: "Run-Heavy identity on 1st down." } : r <= 8 ? { play: "STD", reason: "Play-action shot." } : { play: "SHORT", reason: "Easy completion." };
+        if (style === "Run-Heavy") return r <= 7 ? { play: "RUN", reason: "Run-Heavy identity on 1st down." } : r <= 9 ? { play: "STD", reason: "Play-action shot." } : { play: "SHORT", reason: "Easy completion." };
         if (style === "Pass-Heavy") return r <= 4 ? { play: "RUN", reason: "Keep defense honest." } : r <= 7 ? { play: "STD", reason: "Pass-Heavy rhythm." } : r <= 9 ? { play: "SHORT", reason: "Quick strike." } : { play: "DEEP", reason: "Shot play!" };
-        return r <= 5 ? { play: "RUN", reason: "Balanced 1st-down call." } : r <= 7 ? { play: "SHORT", reason: "Stay ahead of sticks." } : r <= 9 ? { play: "STD", reason: "Intermediate chunk." } : { play: "DEEP", reason: "Surprise deep bomb!" };
+        return r <= 6 ? { play: "RUN", reason: "Balanced 1st-down call." } : r <= 8 ? { play: "SHORT", reason: "Stay ahead of sticks." } : r <= 9 ? { play: "STD", reason: "Intermediate chunk." } : { play: "DEEP", reason: "Surprise deep shot!" };
       }
       if (state.down === 2) {
-        if (state.togo <= 3) return r <= 6 ? { play: "RUN", reason: "Short yardage run." } : { play: "SHORT", reason: "Quick mover." };
-        if (state.togo <= 7) return r <= 4 ? { play: "RUN", reason: "Stay balanced." } : r <= 7 ? { play: "SHORT", reason: "Move chains." } : { play: "STD", reason: "Target past the sticks." };
-        return r <= 2 ? { play: "RUN", reason: "Draw surprise." } : r <= 4 ? { play: "SHORT", reason: "Manageable 3rd." } : r <= 8 ? { play: "STD", reason: "Attack intermediate." } : { play: "DEEP", reason: "Take a shot!" };
+        if (state.togo <= 3) return r <= 7 ? { play: "RUN", reason: "Short yardage run." } : { play: "SHORT", reason: "Quick mover." };
+        if (state.togo <= 7) return r <= 5 ? { play: "RUN", reason: "Stay balanced." } : r <= 8 ? { play: "SHORT", reason: "Move chains." } : { play: "STD", reason: "Target past the sticks." };
+        return r <= 2 ? { play: "RUN", reason: "Draw surprise." } : r <= 5 ? { play: "SHORT", reason: "Manageable 3rd." } : r <= 9 ? { play: "STD", reason: "Attack intermediate." } : { play: "DEEP", reason: "Take a shot!" };
       }
       // 3rd down
       if (state.togo <= 2) return r <= 6 ? { play: "RUN", reason: "3rd & short — power run." } : { play: "SHORT", reason: "High-percentage slant." };
       if (state.togo <= 6) return r <= 5 ? { play: "SHORT", reason: "Chain mover." } : { play: "STD", reason: "Sticks throw." };
-      if (state.togo <= 10) return r <= 7 ? { play: "STD", reason: "3rd & long — intermediate." } : { play: "DEEP", reason: "Push it downfield." };
-      return r <= 5 ? { play: "STD", reason: "Safe completion." } : { play: "DEEP", reason: "3rd & forever bomb!" };
+      if (state.togo <= 10) return r <= 8 ? { play: "STD", reason: "3rd & long — intermediate." } : { play: "DEEP", reason: "Push it downfield." };
+      return r <= 6 ? { play: "STD", reason: "Safe completion." } : { play: "DEEP", reason: "3rd & forever bomb!" };
     }
 
     function executeSingleCpuStep() {
@@ -1792,7 +1891,7 @@
         state.cpuLastReason = ai.reason;
         const diff = state.score[cpu] - state.score[user];
         const tLeft = ticksRemaining();
-        if (state.timeouts[cpu] > 0 && !["SIDELINE", "FG", "PUNT"].includes(ai.play)) {
+        if (state.timeouts[cpu] > 0 && !["SIDELINE", "FG", "PUNT", "KNEEL"].includes(ai.play)) {
           if ((state.quarter === 4 && diff < 0 && tLeft <= 4 && tLeft > 1) || (state.quarter === 2 && state.yl >= 50 && tLeft <= 3 && tLeft > 1)) {
             state.pendingStopClock = true;
           }
@@ -2179,14 +2278,18 @@
                 </label>
                 ${tipBtn("ticks")}
               </span>
-              <span class="inline-flex items-center gap-2">
+              <span class="inline-flex flex-wrap items-center gap-2">
                 <label class="flex items-center gap-1.5 cursor-pointer select-none">
                   <input type="checkbox" id="toggle-hfa" ${state.homeFieldAdv ? "checked" : ""} />
-                  <span>Home Field (+2 Q4)</span>
+                  <span>Home Field (+2 Q4/OT)</span>
                 </label>
                 <label class="flex items-center gap-1.5 cursor-pointer select-none">
                   <input type="checkbox" id="toggle-rk" ${state.rookiePenalties ? "checked" : ""} />
                   <span>Rookie (−1 PT)</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer select-none" title="Rotate RB2 in for ~30% of Auto-Roll & CPU non-short-yardage carries">
+                  <input type="checkbox" id="toggle-rb-rot" ${state.rbRotation ? "checked" : ""} />
+                  <span>RB2 Rotation</span>
                 </label>
                 ${tipBtn("house-rules")}
               </span>
@@ -2370,6 +2473,8 @@
       if (state.phase === "PAT") {
         const pt = state.teams[state.patTeam];
         const patTgt = getPatTarget(pt);
+        const twoRunTgt = computeTwoPtTarget("2RUN", state.patTeam);
+        const twoPassTgt = computeTwoPtTarget("2PASS", state.patTeam);
         const diff = state.score[state.patTeam] - state.score[1 - state.patTeam];
         const rec2 = state.quarter >= 4 && [-2,-5,-8,-10,1,5,9].includes(diff);
         return `
@@ -2386,8 +2491,8 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button type="button" data-action="pat" data-type="KICK" class="btn-primary py-3 px-4 text-sm">Kick PAT (+1) • d100 ≤ ${patTgt}</button>
-              <button type="button" data-action="pat" data-type="2RUN" class="btn-outline py-3 px-4 text-sm">Go for 2: RUN (from 2)</button>
-              <button type="button" data-action="pat" data-type="2PASS" class="btn-outline py-3 px-4 text-sm">Go for 2: SHORT PASS</button>
+              <button type="button" data-action="pat" data-type="2RUN" class="btn-outline py-3 px-4 text-sm">Go for 2: RUN (≤ ${twoRunTgt})</button>
+              <button type="button" data-action="pat" data-type="2PASS" class="btn-outline py-3 px-4 text-sm">Go for 2: PASS (≤ ${twoPassTgt})</button>
             </div>
           </div>
         `;
@@ -2426,7 +2531,7 @@
         return `
           <div class="surface-card p-5 text-center space-y-3" style="border: 2px solid var(--warning);">
             <h2 class="text-xl font-black">OVERTIME! Tied ${state.score[0]}–${state.score[1]}</h2>
-            <p class="text-sm" style="color: var(--muted-foreground);">10 ticks. Both teams get ≥1 possession (unless defense scores TD/safety), then next score wins!</p>
+            <p class="text-sm" style="color: var(--muted-foreground);">15 ticks. Both teams get ≥1 possession (unless defense scores a Pick-6 or Safety), then next score or stop wins!</p>
             <div class="flex justify-center flex-wrap gap-2">
               <button type="button" data-action="start-ot" data-rec="0" class="btn-primary py-2.5 px-5 text-sm">${esc(state.teams[0].abbr)} Receives</button>
               <button type="button" data-action="start-ot" data-rec="1" class="btn-primary py-2.5 px-5 text-sm">${esc(state.teams[1].abbr)} Receives</button>
@@ -2461,27 +2566,31 @@
       const fg     = computeFgInfo(state.off);
       const windAdj = state.weather === "wind" ? -4 : 0;
       const defSp  = ddSpec(defTeam.dd);
+      const slStops = isSidelineClockStop();
 
-      const skTxt = (sz) => sz.start > sz.end ? "No Sk" : `Sk ${sz.start}–${sz.end}`;
-      const isSpecial = sel === "FG" || sel === "PUNT";
+      const skTxt = (sz) => `Sk ${sz.start}+`;
+      const isSpecial = sel === "FG" || sel === "PUNT" || sel === "KNEEL";
       const isManual = state.diceMode === "manual";
       const curPre = isSpecial ? null : computePreSnapModifiers(sel, state.off);
 
       const activeMods =
         sel === "FG" ? (fg.mods || []) :
         sel === "PUNT" ? (windAdj ? ["Wind: −4 punt yds"] : []) :
+        sel === "KNEEL" ? ["Victory Formation • −1 yd • 0% risk"] :
         (curPre.mods || []);
 
       const snapLabel =
         sel === "FG" ? `🎯 Kick FG (${fg.dist}y) →` :
         sel === "PUNT" ? `🥾 Punt →` :
+        sel === "KNEEL" ? `🧎 Kneel Ball (−1y) →` :
         `🎲 Snap ${PLAY_META[sel].short} →`;
 
       const summaryLine =
         sel === "FG" ? `Dist ${fg.dist}y • Make ≤ ${fg.tgt}% • 0 ticks` :
         sel === "PUNT" ? `2d6 + ${35 + windAdj} net yds (2=Shank 25, 12=Coffin) • 0 ticks` :
+        sel === "KNEEL" ? `Victory Formation • −1 yd • 0% fumble/flag risk • 1 tick` :
         sel === "RUN" || sel === "SCRAMBLE" ? `Target ${curPre.target} • Fum ${curPre.fumStart}+ • 1 tick` :
-        `Target ${curPre.target} • ${skTxt(curPre.sackZone)} • ${sel === "SIDELINE" ? "0 ticks" : "1/0 ticks"}`;
+        `Target ${curPre.target} • ${skTxt(curPre.sackZone)} • ${sel === "SIDELINE" ? (slStops ? "0 ticks (2-Min)" : "1/0 ticks (stops clk ≤4t)") : "1/0 ticks"}`;
 
       return `
         <div class="surface-card p-3 sm:p-4 space-y-3">
@@ -2512,19 +2621,20 @@
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
               <label for="play-call-select" class="text-xs font-bold uppercase tracking-wide" style="color: var(--muted-foreground);">Play Call</label>
-              ${isManual ? `<span class="pill pill-primary num">${sel === "FG" ? `Need ≤ ${fg.tgt}%` : sel === "PUNT" ? "2d6" : `Target ${curPre.target}`}</span>` : ""}
+              ${isManual ? `<span class="pill pill-primary num">${sel === "FG" ? `Need ≤ ${fg.tgt}%` : sel === "PUNT" ? "2d6" : sel === "KNEEL" ? "No Dice" : `Target ${curPre.target}`}</span>` : ""}
             </div>
             <div class="flex flex-col sm:flex-row gap-2 items-stretch">
               <select id="play-call-select" class="form-select flex-1 font-semibold py-2.5 text-sm num">
                 <optgroup label="Scrimmage — Run">
                   <option value="RUN" ${sel === "RUN" ? "selected" : ""}>RUN — RT ${runPre.target} • Fum ${runPre.fumStart}+ • 1t</option>
                   <option value="SCRAMBLE" ${sel === "SCRAMBLE" ? "selected" : ""}>QB SCRAMBLE — RT ${scrPre.target} • Fum ${scrPre.fumStart}+ • 1t</option>
+                  <option value="KNEEL" ${sel === "KNEEL" ? "selected" : ""}>QB KNEEL — Victory Formation (−1y, safe) • 1t</option>
                 </optgroup>
                 <optgroup label="Scrimmage — Pass">
                   <option value="SHORT" ${sel === "SHORT" ? "selected" : ""}>SHORT PASS — PT ${shPre.target} • ${skTxt(shPre.sackZone)} • 1/0</option>
                   <option value="STD" ${sel === "STD" ? "selected" : ""}>STD PASS — PT ${stPre.target} • ${skTxt(stPre.sackZone)} • 1/0</option>
                   <option value="DEEP" ${sel === "DEEP" ? "selected" : ""}>DEEP PASS — PT ${dpPre.target} • ${skTxt(dpPre.sackZone)} • 1/0</option>
-                  <option value="SIDELINE" ${sel === "SIDELINE" ? "selected" : ""}>SIDELINE PASS — PT ${slPre.target} • Stops clk • 0t</option>
+                  <option value="SIDELINE" ${sel === "SIDELINE" ? "selected" : ""}>SIDELINE PASS — PT ${slPre.target} • ${slStops ? "Stops clk • 0t" : "0t in 2-Min / 1t"}</option>
                 </optgroup>
                 <optgroup label="Special Teams">
                   <option value="FG" ${sel === "FG" ? "selected" : ""}>FIELD GOAL — ${fg.dist}y • ≤ ${fg.tgt}% • 0t</option>
@@ -2544,7 +2654,12 @@
           <!-- Physical Dice Input Drawer -->
           ${isManual ? `
             <div class="surface-subtle p-3 space-y-2.5">
-              ${sel === "FG" ? `
+              ${sel === "KNEEL" ? `
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span class="font-bold"><span style="color: var(--primary);">VICTORY FORMATION (QB KNEEL)</span> — −1 yd, 0% risk, burns 1 clock tick</span>
+                  <button type="button" data-action="resolve-manual" class="btn-primary px-5 py-2 text-sm">🧎 Kneel Ball →</button>
+                </div>
+              ` : sel === "FG" ? `
                 <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
                   <span class="font-bold">Enter table die for <span style="color: var(--primary);">FIELD GOAL</span> (${fg.dist}y • need ≤ ${fg.tgt}%)</span>
                   <span style="color: var(--muted-foreground);">Leave blank to auto-roll d100</span>
@@ -3188,8 +3303,8 @@
                 <span class="step-num" aria-hidden="true">5</span>
                 <div class="space-y-1 min-w-0">
                   <div class="font-extrabold">Track Downs, the Tick Clock &amp; Scoring</div>
-                  <p style="color: var(--muted-foreground);">Just like the NFL, gain <strong style="color: var(--foreground);">10 yards in 4 downs</strong> for a fresh <strong style="color: var(--foreground);">1st &amp; 10</strong>. Quarters run on <strong style="color: var(--foreground);">Ticks</strong>: runs, sacks, turnovers, and completions cost <strong style="color: var(--foreground);">1 tick</strong>; incomplete passes, <strong style="color: var(--foreground);">Sideline Passes</strong>, flags, punts, field goals, and kickoffs cost <strong style="color: var(--foreground);">0 ticks</strong>. Spend any of your <strong style="color: var(--foreground);">3 Timeouts per half</strong> (tap a <strong style="color: var(--foreground);">TO</strong> badge) to restore 1 tick. The last <strong style="color: var(--foreground);">4 ticks</strong> of Q2 &amp; Q4 are the <strong style="color: var(--foreground);">2-Minute Warning</strong>.</p>
-                  <p style="color: var(--muted-foreground);"><strong style="color: var(--foreground);">Scoring:</strong> Touchdown = <strong style="color: var(--foreground);">6</strong> (+1 PAT kick or 2-pt try from the 2), Field Goal = <strong style="color: var(--foreground);">3</strong>, Safety = <strong style="color: var(--foreground);">2</strong>. Tied after Q4? Play a <strong style="color: var(--foreground);">10-tick Overtime</strong> (2 TO each)!</p>
+                  <p style="color: var(--muted-foreground);">Just like the NFL, gain <strong style="color: var(--foreground);">10 yards in 4 downs</strong> for a fresh <strong style="color: var(--foreground);">1st &amp; 10</strong>. Quarters run on <strong style="color: var(--foreground);">Ticks</strong>: runs, kneels, sacks, turnovers, and completions cost <strong style="color: var(--foreground);">1 tick</strong>; incomplete passes, <strong style="color: var(--foreground);">2-Min Sideline Passes</strong> (final 4 ticks of Q2/Q4/OT), flags, punts, field goals, and kickoffs cost <strong style="color: var(--foreground);">0 ticks</strong>. Spend any of your <strong style="color: var(--foreground);">3 Timeouts per half</strong> (tap a <strong style="color: var(--foreground);">TO</strong> badge) to restore 1 tick. The last <strong style="color: var(--foreground);">4 ticks</strong> of Q2 &amp; Q4 are the <strong style="color: var(--foreground);">2-Minute Warning</strong>.</p>
+                  <p style="color: var(--muted-foreground);"><strong style="color: var(--foreground);">Scoring:</strong> Touchdown = <strong style="color: var(--foreground);">6</strong> (+1 PAT kick or 2-pt try from the 2), Field Goal = <strong style="color: var(--foreground);">3</strong>, Safety = <strong style="color: var(--foreground);">2</strong>. Tied after Q4? Play a <strong style="color: var(--foreground);">15-tick Overtime</strong> (2 TO each)!</p>
                 </div>
               </div>
 
@@ -3254,9 +3369,17 @@
                     <td class="py-1.5 pl-2 text-center">1t</td>
                   </tr>
                   <tr class="border-b" style="border-color: var(--border);">
+                    <td class="py-1.5 pr-2 font-bold">QB KNEEL</td>
+                    <td class="py-1.5 px-2">Victory Formation (auto)</td>
+                    <td class="py-1.5 px-2">0% risk</td>
+                    <td class="py-1.5 px-2">—</td>
+                    <td class="py-1.5 px-2">−1 yd (burns clock safely)</td>
+                    <td class="py-1.5 pl-2 text-center">1t</td>
+                  </tr>
+                  <tr class="border-b" style="border-color: var(--border);">
                     <td class="py-1.5 pr-2 font-bold">SHORT PASS</td>
                     <td class="py-1.5 px-2">QB PT + 6</td>
-                    <td class="py-1.5 px-2">Sack 94–97*</td>
+                    <td class="py-1.5 px-2">Sack 94+*</td>
                     <td class="py-1.5 px-2">99–00†</td>
                     <td class="py-1.5 px-2">Incomplete (0 yds)</td>
                     <td class="py-1.5 pl-2 text-center">1 / 0</td>
@@ -3264,26 +3387,26 @@
                   <tr class="border-b" style="border-color: var(--border);">
                     <td class="py-1.5 pr-2 font-bold">STD PASS</td>
                     <td class="py-1.5 px-2">QB PT − 3</td>
-                    <td class="py-1.5 px-2">Sack 91–97*</td>
+                    <td class="py-1.5 px-2">Sack 91+*</td>
                     <td class="py-1.5 px-2">98–00†</td>
                     <td class="py-1.5 px-2">Incomplete (0 yds)</td>
                     <td class="py-1.5 pl-2 text-center">1 / 0</td>
                   </tr>
                   <tr class="border-b" style="border-color: var(--border);">
                     <td class="py-1.5 pr-2 font-bold">DEEP PASS</td>
-                    <td class="py-1.5 px-2">QB PT − 19</td>
-                    <td class="py-1.5 px-2">Sack 89–95*</td>
-                    <td class="py-1.5 px-2">96–00†</td>
+                    <td class="py-1.5 px-2">QB PT − 28</td>
+                    <td class="py-1.5 px-2">Sack 89+*</td>
+                    <td class="py-1.5 px-2">95–00†</td>
                     <td class="py-1.5 px-2">Incomplete (0 yds)</td>
                     <td class="py-1.5 pl-2 text-center">1 / 0</td>
                   </tr>
                   <tr class="border-b" style="border-color: var(--border);">
                     <td class="py-1.5 pr-2 font-bold">SIDELINE PASS</td>
                     <td class="py-1.5 px-2">QB PT − 8</td>
-                    <td class="py-1.5 px-2">Sack 91–97*</td>
+                    <td class="py-1.5 px-2">Sack 91+*</td>
                     <td class="py-1.5 px-2">98–00†</td>
                     <td class="py-1.5 px-2">Incomplete (0 yds)</td>
-                    <td class="py-1.5 pl-2 text-center"><strong>0t</strong></td>
+                    <td class="py-1.5 pl-2 text-center"><strong>0t (≤4t)</strong> / 1t</td>
                   </tr>
                   <tr class="border-b" style="border-color: var(--border);">
                     <td class="py-1.5 pr-2 font-bold">FIELD GOAL</td>
@@ -3304,17 +3427,17 @@
                 </tbody>
               </table>
             </div>
-            <p class="text-xs" style="color: var(--muted-foreground);">*Sack start shifts ±2 per trait (<strong>PR+</strong>/<strong>PB+</strong> shrink zone; <strong>ST−</strong>/<strong>PB−</strong>/DEF <strong>PR+</strong> widen zone; cap ±4). †<strong>GM+</strong>/<strong>CK−</strong> lower TO threshold by 1; DEF <strong>BH+</strong> also triggers TO on modified 100+. Receiver target on passes uses <strong>d10 pips</strong> (assigned in <strong>Teams &amp; Traits</strong>, sum = 10).</p>
+            <p class="text-xs" style="color: var(--muted-foreground);">*Sack triggers on any non-TO modified roll ≥ start; shifts ±2 per trait (<strong>PR+</strong>/<strong>PB+</strong> shrink; <strong>ST−</strong>/<strong>PB−</strong>/DEF <strong>PR+</strong> widen; cap ±4). †<strong>GM+</strong>/<strong>CK−</strong>/DEF <strong>BH+</strong> lower Pass TO threshold by 1 (<strong>BH+</strong> also triggers on mod 100+). Inside Opp 10, Goal-Line Defense applies <strong>−4 PT</strong> on passes. Sideline stops the clock (0t) in the final 4 ticks of Q2/Q4/OT.</p>
           </div>
 
           <!-- d20 Yardage Tables -->
           <div class="surface-card p-4 space-y-3">
             <h2 class="text-base font-extrabold">d20 Yardage Tables & Breakaways</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              ${tbl("RUN GOOD (BRK = 18 + d20 + d8)", RUN_GOOD_TABLE)}
-              ${tbl("PASS SHORT / SIDELINE (BRK = 22 + d20 + d10)", PASS_SHORT_TABLE)}
-              ${tbl("PASS STD (BRK = 22 + d20 + d10)", PASS_STD_TABLE)}
-              ${tbl("PASS DEEP (20 = AUTO TD BOMB)", PASS_DEEP_TABLE)}
+              ${tbl("RUN GOOD (BRK = 15 + d12 + d8)", RUN_GOOD_TABLE)}
+              ${tbl("PASS SHORT / SIDELINE (Max 18 + YAC)", PASS_SHORT_TABLE)}
+              ${tbl("PASS STD (BRK = 18 + d12 + d8)", PASS_STD_TABLE)}
+              ${tbl("PASS DEEP (BRK = 24 + d20 + d8)", PASS_DEEP_TABLE)}
             </div>
             <p class="text-xs" style="color: var(--muted-foreground);"><strong>Missed Run (ones digit of d100+DD):</strong> 1–2 = <strong>−1 yd</strong> • 3–4 = <strong>0 yds</strong> • 5–6 = <strong>+1 yd</strong> • 7–8 = <strong>+2 yds</strong> • 9–0 = <strong>+3 yds</strong>. (<strong>PL+</strong> adds +1 yd on stopped runs.)</p>
           </div>
@@ -3341,7 +3464,7 @@
               <ul class="space-y-1 list-disc pl-4">
                 <li><strong>Long Kick Caps:</strong> 66–67 yds max 1% (3% <strong>LG+</strong>) • 68–69 yds max 0% (1% <strong>LG+</strong>) • <strong>70+ yds = 0%</strong>.</li>
                 <li><strong>PAT Kick (d100):</strong> ≤ <strong>95</strong> (<strong>AC+</strong> 97, <strong>SH−</strong> 90).</li>
-                <li><strong>2-Pt Try (Opp 2):</strong> Run or Short Pass vs target (0 ticks).</li>
+                <li><strong>2-Pt Try (Opp 2):</strong> Goal-line compressed Run (RT − 5) or Pass (PT − 16) vs DD (~48% NFL avg, 0 ticks).</li>
               </ul>
             </div>
 
@@ -3363,7 +3486,7 @@
               <h3 class="text-sm font-extrabold">Turnovers, Sacks, Kickoffs & Punts</h3>
               <ul class="space-y-1 list-disc pl-4 num">
                 <li><strong>Run/Scramble Fumble:</strong> Roll d6: 1–3 Offense recovers (0–3 loss), 4–6 <strong>Defense ball!</strong> (1 tick)</li>
-                <li><strong>Sack Zone:</strong> QB loses <strong>d6</strong> yds (1 tick; safety if tackled in own end zone).</li>
+                <li><strong>Sack Zone:</strong> QB loses <strong>d6 + 3</strong> yds (1 tick; safety if tackled in own end zone).</li>
                 <li><strong>Pass TO Check (d6):</strong> 1–4 <strong>INT</strong> (+5 / +15 Deep, d20 return, 20 = Pick-6), 5 <strong>Strip-Sack</strong> (d6+3 yds, 4–6 lost), 6 Deflected Incomplete (0t).</li>
                 <li><strong>Kickoff (d12):</strong> 1 = Own 20 • 2–9 = Own 30 • 10 = Own 36 • 11 = Own 45 • 12 = Opp 45 (d20=20 TD). <em>Onside: d100 ≤ 12.</em></li>
                 <li><strong>Punt (2d6):</strong> 2 = Shank (25 net) • 3–11 = 35+2d6 net • 12 = Coffin Corner (Opp 8 or 35 net). Touchback = Opp 20.</li>
@@ -3919,13 +4042,15 @@
             state.twoMinShown[state.quarter] = false;
           }
         }
-        addLog(`Quarter length set to ${val} ticks${state.quarter === 5 ? " (applies to new regulation quarters; OT stays 10)" : ""}.`, "flag", "CLOCK");
+        addLog(`Quarter length set to ${val} ticks${state.quarter === 5 ? " (applies to new regulation quarters; OT stays 15)" : ""}.`, "flag", "CLOCK");
         saveState(); render();
       };
       const hfa = document.getElementById("toggle-hfa");
       if (hfa) hfa.onchange = () => { state.homeFieldAdv = hfa.checked; saveState(); render(); };
       const rk = document.getElementById("toggle-rk");
       if (rk) rk.onchange = () => { state.rookiePenalties = rk.checked; saveState(); render(); };
+      const rbRot = document.getElementById("toggle-rb-rot");
+      if (rbRot) rbRot.onchange = () => { state.rbRotation = rbRot.checked; saveState(); render(); };
       const qbSel = document.getElementById("active-qb-sel");
       if (qbSel) qbSel.onchange = () => { state.activeQB[state.off] = qbSel.value; saveState(); render(); };
       const rbSel = document.getElementById("active-rb-sel");
@@ -4014,7 +4139,8 @@
         const g = (id) => document.getElementById(id)?.value || "";
         const sel = document.getElementById("play-call-select")?.value || state.selectedPlay;
         state.selectedPlay = sel;
-        if (sel === "FG") resolveFG(g("man-fg-d100") || null);
+        if (sel === "KNEEL") resolveScrimmagePlay("KNEEL", null);
+        else if (sel === "FG") resolveFG(g("man-fg-d100") || null);
         else if (sel === "PUNT") resolvePunt(g("man-punt-2d6") || null);
         else resolveScrimmagePlay(sel, {
           d100: g("man-d100"), dd: g("man-dd"), d10: g("man-d10"), d20: g("man-d20"), d6: g("man-d6"),
@@ -4096,8 +4222,30 @@
         const scope = btn.dataset.scope, key = btn.dataset.key, code = btn.dataset.trait;
         const arr = scope === "unit" ? t[key] : t[key].traits;
         const i = arr.indexOf(code);
-        if (i >= 0) arr.splice(i, 1);
-        else arr.push(code);
+        const adding = i < 0;
+        if (adding) arr.push(code);
+        else arr.splice(i, 1);
+        // Live TH+ (Target Hog) pip auto-balancing (keeps total pips = 10, max 4)
+        if (scope !== "unit" && code === "TH+" && ["wr1", "wr2", "wr3", "te"].includes(key)) {
+          if (adding && t[key].pips < 4) {
+            const donors = ["rbChkPips", "wr3", "te", "wr2", "wr1"].filter(k => k !== key);
+            for (const dk of donors) {
+              const curVal = dk === "rbChkPips" ? t.rbChkPips : t[dk].pips;
+              const minVal = dk === "rbChkPips" ? 0 : 1;
+              if (curVal > minVal) {
+                if (dk === "rbChkPips") t.rbChkPips -= 1;
+                else t[dk].pips -= 1;
+                t[key].pips += 1;
+                break;
+              }
+            }
+          } else if (!adding && t[key].pips > 1) {
+            t[key].pips -= 1;
+            const recv = ["wr3", "te", "wr2", "wr1"].find(k => k !== key && t[k].pips < 4);
+            if (recv) t[recv].pips += 1;
+            else t.rbChkPips = Math.min(5, t.rbChkPips + 1);
+          }
+        }
         syncCustomTeamIfNeeded(t);
         saveState(); render();
       }
