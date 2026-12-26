@@ -241,7 +241,188 @@
     const STORAGE_KEY = "pigskin_companion_v1";
     const CUSTOM_TEAMS_KEY = "pigskin_custom_teams_v1";
     const THEME_KEY = "pigskin_theme_v1";
+    const WELCOME_KEY = "pigskin_welcome_dismissed_v1";
     let deferredInstallPrompt = null;
+    let welcomeDismissed = false;
+    try { welcomeDismissed = localStorage.getItem(WELCOME_KEY) === "1"; } catch {}
+
+    const TIPS_CATALOG = {
+      weather: {
+        cat: "Game Conditions",
+        title: "Weather (d8) & 2d10 Game Oddities",
+        body: "Pre-game weather adds realistic NFL stadium effects, while 2d10 Oddities inject optional wild moments whenever you want extra drama.",
+        bullets: [
+          "<strong>d8 Weather:</strong> Clear (1–3), Dome (+2 PT / +2 KR), Heat, Cold, Wind, or Rain/Snow. Pick from the menu or tap <strong>d8 Weather</strong> to roll.",
+          "<strong>2d10 Oddity:</strong> Totally optional! Tap it once a quarter (or whenever you want a surprise) for trick plays, blocked kicks, booth reviews, or blitzes.",
+        ],
+      },
+      ticks: {
+        cat: "Game Length",
+        title: "Ticks per Quarter (10–25)",
+        body: "Instead of tracking minutes and seconds, PIGSKIN runs on a fast, simple Tick Clock. Pick shorter quarters anytime for quick family games!",
+        bullets: [
+          "<strong>25 ticks (Default):</strong> Full NFL-length game (~30–40 min) with realistic scores and stats.",
+          "<strong>10–15 ticks:</strong> Short Blitz game (~10–20 min) — great for learning or quick rematches.",
+          "<strong>Overtime:</strong> Tied games always go to a 10-tick OT with 2 timeouts per team.",
+        ],
+      },
+      "house-rules": {
+        cat: "Optional Switches",
+        title: "Home Field & Rookie Rules",
+        body: "Two optional realism toggles you can turn on or off at any point in a game.",
+        bullets: [
+          "<strong>Home Field (+2 Q4):</strong> Gives the home team +2 PT and +2 RT in the 4th quarter and overtime to capture late-game crowd energy.",
+          "<strong>Rookie (−1 PT):</strong> Adds growing pains to QBs tagged with the amber <strong>RK</strong> badge (−1 PT and slightly wider 3rd-down turnover zone).",
+        ],
+      },
+      "tick-monitor": {
+        cat: "Clock Management",
+        title: "How the Tick Monitor Works",
+        body: "Each numbered box is one clock tick. Completed passes, runs, sacks, and turnovers use 1 tick — while incomplete passes, Sideline Passes, flags, punts, and field goals use 0 ticks!",
+        bullets: [
+          "<strong>Orange Box (4 ticks left):</strong> Marks the <strong>2-Minute Warning</strong> in Q2 and Q4.",
+          "<strong>Timeouts (TO):</strong> Click a team's orange <strong>TO</strong> badge on the scoreboard (3 per half) to restore 1 tick after a running-clock play.",
+          "<strong>Manual Tweaks:</strong> Tap any numbered box (or −1 / +1 used) if you ever want to adjust the clock by hand.",
+        ],
+      },
+      "down-distance": {
+        cat: "Field & Matchup",
+        title: "Down & Distance, Coach & Active Players",
+        body: "Track where the ball sits on the field, get playcalling advice, or sub in your backup QB/RB right from this card.",
+        bullets: [
+          "<strong>Off vs DEF Die (DD):</strong> Shows the opponent's Defense Die added to your d100 roll (e.g., <strong>+d6</strong> makes it harder; <strong>−d6</strong> makes it easier).",
+          "<strong>🤖 Coach Button:</strong> Not sure what to call? Tap Coach for a smart situational play suggestion based on down, distance, score, and clock.",
+          "<strong>✎ Adjust Spot:</strong> Manually change possession, down, distance, or yard line if you're tracking a custom tabletop scenario.",
+        ],
+      },
+      playcaller: {
+        cat: "Calling Plays",
+        title: "Playcaller: Auto-Roll vs Physical Dice",
+        body: "The Golden Rule of PIGSKIN: <strong>Low d100 rolls are good for the offense!</strong> Beat (roll ≤) your target number to move the chains.",
+        bullets: [
+          "<strong>🎲 Auto-Roll:</strong> Choose a play from the dropdown and hit the blue Snap button — the app rolls every die and updates the field automatically.",
+          "<strong>✍️ Physical Dice:</strong> Roll real dice at your table and enter the numbers! Leave any box blank and the app will roll just that die for you.",
+          "<strong>Burn TO (0 ticks):</strong> Check this before a snap to automatically stop the clock if the play would normally use 1 tick.",
+        ],
+      },
+      "last-play": {
+        cat: "Reading Results",
+        title: "How to Read the Dice Breakdown",
+        body: "After every snap, each die badge shows the exact math behind the play so you can follow along even in Auto-Roll mode.",
+        bullets: [
+          "<strong>d100 + DD:</strong> Your raw d100 roll plus/minus the Defense Die. Natural doubles (11–88) = Flag! High 90s = Sack, Fumble, or Pass TO zone.",
+          "<strong>Target:</strong> The final number you needed to roll at or under (including play type, weather, and traits).",
+          "<strong>d10 & d20:</strong> On completed passes, d10 picks the receiver (via target pips) and d20 looks up the exact yards gained!",
+        ],
+      },
+      "team-builder": {
+        cat: "Team Manager",
+        title: "Loading, Creating & Saving Teams",
+        body: "All 32 NFL teams (plus 2 rulebook sample clubs) are ready to play out of the box — or build your own custom franchise!",
+        bullets: [
+          "<strong>Load Team + Apply:</strong> Pick any NFL team, sample club, or saved custom team and click <strong>Apply</strong> to load it into the active AWAY or HOME slot.",
+          "<strong>＋ Create Team:</strong> Build a brand-new custom team (blank or copied from the current team) and add it straight into the dropdown menus.",
+          "<strong>💾 Save Preset & 🎲 Roll Draftee:</strong> Save edited NFL teams as custom copies, or roll fresh rookies using the official draftee tables!",
+        ],
+      },
+      "def-die": {
+        cat: "Defense Rating",
+        title: "Defense Die (DD) Explained",
+        body: "Because low d100 rolls help the offense, a strong defense <strong>adds</strong> to the offense's d100 roll while a weak defense <strong>subtracts</strong>.",
+        bullets: [
+          "<strong>+d8 / +d6 / +d4:</strong> Shutdown, Elite, or Strong defenses — push enemy rolls higher so fewer plays succeed.",
+          "<strong>0:</strong> League-average defense (no die added).",
+          "<strong>−d4 / −d6 / −d8:</strong> Soft, Weak, or Porous defenses — lower enemy rolls so offenses move the ball more easily.",
+        ],
+      },
+      "ratings-traits": {
+        cat: "Player Ratings",
+        title: "PT, RT, KR & Selectable Traits",
+        body: "Every player's core number is simply their target on a d100 roll — higher numbers mean better players!",
+        bullets: [
+          "<strong>PT (Pass Target):</strong> QB accuracy baseline (~58–71). Short passes add +6, Std −3, Deep −19, Sideline −8.",
+          "<strong>RT (Run Target):</strong> RB (or QB Scramble) success target (~46–57). <strong>KR</strong> is Kicker Range (~47–55; higher makes long FGs easier).",
+          "<strong>Traits:</strong> Click any checkbox to toggle green bonuses, amber trade-offs/rookies, or red flaws. Check <em>Show all trait effects</em> to see every rule inline.",
+        ],
+      },
+      "receiver-pips": {
+        cat: "Passing Targets",
+        title: "Pass Catchers & d10 Target Pips",
+        body: "When a pass is completed, a d10 decides which player caught the ball based on how many pips (1–10) they own.",
+        bullets: [
+          "<strong>10 Total Pips:</strong> Spread 10 pips across WR1, WR2, WR3, TE, and RB Checkdowns (e.g., 4 pips = numbers 1–4 = 40% of targets).",
+          "<strong>Receiver Traits:</strong> Traits like <strong>SH+</strong> (+4 PT), <strong>YC+</strong> (+2 yds), or <strong>DR−</strong> (−4 PT) trigger automatically whenever that receiver is targeted!",
+        ],
+      },
+      "box-score": {
+        cat: "Live Stats",
+        title: "Box Score & Counting Stats",
+        body: "Every pass, rush, catch, sack, interception, field goal, and scoring quarter is tracked automatically as you play.",
+        bullets: [
+          "<strong>Line Score:</strong> Quarter-by-quarter points (Q1–Q4 + OT) sit right at the top.",
+          "<strong>Player Stat Lines:</strong> Passing, Rushing, Receiving, and Kicking lines update live after every snap — zero pencil and paper required!",
+        ],
+      },
+    };
+
+    const TOUR_STEPS = [
+      {
+        pill: "Step 1 of 5 • The Golden Rule",
+        title: "Welcome to PIGSKIN! Roll Low to Win",
+        body: "PIGSKIN plays just like real NFL football, except polyhedral dice decide every snap — and the app tracks the field, clock, and box score for you.",
+        example: "<strong>The One Rule to Remember:</strong> On a <strong>d100</strong> roll (1–100), <strong>low numbers are good for the offense!</strong> Roll at or below your QB/RB's target number to gain yards.",
+        bullets: [
+          "Tap <strong>Auto-Roll</strong> to let the app roll everything, or switch to <strong>Physical Dice</strong> to roll real dice at the table.",
+          "Every game is saved automatically in your browser — and works 100% offline!",
+        ],
+      },
+      {
+        pill: "Step 2 of 5 • Easy Navigation",
+        title: "Four Big Tabs Always at the Top",
+        body: "Use the prominent 4-button navigation bar right under the title to jump anywhere in one tap:",
+        example: "<strong>🏈 Play Game</strong> (Field & Dice) &nbsp;•&nbsp; <strong>⚙️ Teams & Traits</strong> (32 NFL + Custom) &nbsp;•&nbsp; <strong>📊 Box Score</strong> (Live Stats) &nbsp;•&nbsp; <strong>📖 Rules & Guide</strong> (Charts & Walkthrough)",
+        bullets: [
+          "<strong>Play Game</strong> is your live stadium view with the field, tick clock, and playcaller.",
+          "<strong>Teams & Traits</strong> lets you pick any of the 32 NFL teams, tweak traits, roll rookies, or create custom teams.",
+        ],
+      },
+      {
+        pill: "Step 3 of 5 • Start a Matchup",
+        title: "Pick Your Teams & Game Length",
+        body: "Click the blue <strong>New Game</strong> button at the top right whenever you want to kick off a fresh matchup.",
+        example: "<strong>Short on time?</strong> Set <strong>Ticks/Q</strong> to <strong>10 or 15</strong> for a fast 15-minute game, or keep <strong>25 ticks</strong> for a full NFL-stat simulation.",
+        bullets: [
+          "Choose AWAY and HOME teams (including any custom teams you created).",
+          "Flip the opening coin toss and roll pre-game <strong>d8 Weather</strong> right in the New Game pop-up.",
+        ],
+      },
+      {
+        pill: "Step 4 of 5 • Running a Play",
+        title: "Call a Play, Watch the Field & Clock",
+        body: "Pick any play from the <strong>Play Call</strong> dropdown (Run, Scramble, Short/Std/Deep/Sideline Pass, FG, or Punt) and snap the ball!",
+        example: "<strong>Clock Made Simple:</strong> Runs, sacks, turnovers, and completed passes use <strong>1 tick</strong>. Incomplete passes, <strong>Sideline Passes</strong>, flags, punts, and field goals use <strong>0 ticks</strong>!",
+        bullets: [
+          "Not sure what to call? Tap <strong>🤖 Coach</strong> on the Down & Distance card for a smart play suggestion.",
+          "Check the <strong>Dice Breakdown</strong> card on the right after each play to see every die and trait bonus.",
+        ],
+      },
+      {
+        pill: "Step 5 of 5 • Help Anytime",
+        title: "Tap Any ? Icon for Instant Tips",
+        body: "You don't have to memorize a single chart to start playing! Help is always one tap away.",
+        example: "Look for the blue <strong>?</strong> circles next to the <strong>Tick Monitor</strong>, <strong>Playcaller</strong>, <strong>DEF Die</strong>, and <strong>Receiver Pips</strong> whenever you want a quick reminder.",
+        bullets: [
+          "Visit the <strong>📖 Rules & Guide</strong> tab anytime for a plain-English beginner walkthrough, sample play, and full reference charts.",
+          "You can reopen this tour anytime using the <strong>? Quick Tour</strong> button at the top!",
+        ],
+      },
+    ];
+
+    function tipBtn(id, label) {
+      const tip = TIPS_CATALOG[id];
+      const title = label || (tip ? `Tip: ${tip.title}` : "Quick tip");
+      return `<button type="button" data-action="open-tip" data-tip="${esc(id)}" class="tip-btn" aria-label="${esc(title)}" title="${esc(title)}">?</button>`;
+    }
 
     function isCurrentlyDark() {
       const explicit = document.documentElement.getAttribute("data-theme");
@@ -1679,29 +1860,41 @@
       };
 
       return `
-        <header class="surface-card p-3 sm:p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <img src="./icons/icon.svg" alt="PIGSKIN" class="w-8 h-8 rounded-lg" style="flex-shrink:0;" />
-              <div>
-                <h1 class="text-base sm:text-lg font-extrabold leading-tight tracking-tight">PIGSKIN <span style="color: var(--muted-foreground); font-weight: 600;">• Football with Dice</span></h1>
-                <div class="text-xs" style="color: var(--muted-foreground);">Paperless Companion • Rulebook v1.0</div>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <select id="weather-select" class="form-select text-xs font-semibold" title="Pre-Game Weather (d8)">
-                ${WEATHER_LIST.map(wl => `<option value="${wl.id}" ${state.weather === wl.id ? "selected" : ""}>d8 ${wl.roll}: ${esc(wl.name)}</option>`).join("")}
-              </select>
-              <button type="button" data-action="roll-weather" class="btn-outline px-2.5 py-1 text-xs">d8 Weather</button>
-              <button type="button" data-action="roll-oddity" class="btn-outline px-2.5 py-1 text-xs">2d10 Oddity</button>
-              <button type="button" data-action="undo" class="btn-outline px-2.5 py-1 text-xs" ${state.history.length ? "" : "disabled"}>↩ Undo</button>
-              <button type="button" data-action="new-game" class="btn-outline px-2.5 py-1 text-xs">New Game</button>
-              <button type="button" data-action="toggle-theme" class="btn-outline px-2.5 py-1 text-xs" title="Switch Light / Dark theme">${getThemeLabel()}</button>
-              <button type="button" id="pwa-install-btn" data-action="install-pwa" class="btn-primary px-2.5 py-1 text-xs ${deferredInstallPrompt ? "" : "hidden"}">Install App</button>
+        <header class="surface-card px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <img src="./icons/icon.svg" alt="PIGSKIN" class="w-8 h-8 rounded-lg" style="flex-shrink:0;" />
+            <div>
+              <h1 class="text-base sm:text-lg font-extrabold leading-tight tracking-tight">PIGSKIN <span style="color: var(--muted-foreground); font-weight: 600;">• Football with Dice</span></h1>
+              <div class="text-xs" style="color: var(--muted-foreground);">Paperless Companion • Rulebook v1.0</div>
             </div>
           </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-action="open-tour" class="tip-pill-btn" title="Open the 60-second beginner tour"><span class="sm:hidden">? Tour</span><span class="hidden sm:inline">? Quick Tour</span></button>
+            <button type="button" data-action="new-game" class="btn-primary px-2.5 sm:px-3 py-1 text-xs">New Game</button>
+            <button type="button" data-action="undo" class="btn-outline px-2 sm:px-2.5 py-1 text-xs" ${state.history.length ? "" : "disabled"}>↩ Undo</button>
+            <button type="button" data-action="toggle-theme" class="btn-outline px-2 sm:px-2.5 py-1 text-xs" title="Switch Light / Dark theme">${getThemeLabel()}</button>
+            <button type="button" id="pwa-install-btn" data-action="install-pwa" class="btn-primary px-2.5 py-1 text-xs ${deferredInstallPrompt ? "" : "hidden"}">Install App</button>
+          </div>
+        </header>
 
-          <!-- Scoreboard Strip -->
+        <!-- Conspicuous Primary Navigation -->
+        <nav class="primary-nav" role="tablist" aria-label="Main sections">
+          ${[
+            ["play", "🏈", "Play", "Play Game"],
+            ["teams", "⚙️", "Teams", "Teams & Traits"],
+            ["box", "📊", "Box", "Box Score"],
+            ["rules", "📖", "Rules", "Rules & Guide"],
+          ].map(([id, icon, mobLabel, deskLabel]) => `
+            <button type="button" role="tab" aria-selected="${state.activeTab === id}" data-action="tab" data-tab="${id}" class="nav-tile ${state.activeTab === id ? "active" : ""}">
+              <span class="nav-tile-icon" aria-hidden="true">${icon}</span>
+              <span class="sm:hidden">${mobLabel}</span>
+              <span class="hidden sm:inline">${deskLabel}</span>
+            </button>
+          `).join("")}
+        </nav>
+
+        <!-- Scoreboard & Match Settings -->
+        <section class="surface-card p-3 sm:p-4 space-y-2.5" aria-label="Scoreboard and game settings">
           <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2.5 items-stretch">
             <!-- AWAY -->
             <div class="surface-subtle px-3 py-2.5 flex items-center justify-between gap-2" style="border-left: 5px solid ${esc(away.color)}; ${state.off === 0 && state.phase === "NORMAL" ? `box-shadow: 0 0 0 2px color-mix(in srgb, ${esc(away.color)} 35%, transparent);` : ""}">
@@ -1747,39 +1940,40 @@
             </div>
           </div>
 
-          <!-- Quarter-by-Quarter Mini Strip & Tabs -->
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t" style="border-color: var(--border);">
-            <nav class="flex flex-wrap items-center gap-x-1 -mb-1" role="tablist">
-              ${[
-                ["play", "🏈 Play", "🏈 Play Game"],
-                ["teams", "⚙️ Teams", "⚙️ Teams & Traits"],
-                ["box", "📊 Box", "📊 Box Score"],
-                ["rules", "📖 Rules", "📖 Quick Rules"],
-              ].map(([id, mobLabel, deskLabel]) => `
-                <button type="button" role="tab" aria-selected="${state.activeTab === id}" data-action="tab" data-tab="${id}" class="tab-btn text-xs sm:text-sm px-2.5 sm:px-3.5 ${state.activeTab === id ? "active" : ""}">
-                  <span class="sm:hidden">${mobLabel}</span>
-                  <span class="hidden sm:inline">${deskLabel}</span>
-                </button>
-              `).join("")}
-            </nav>
+          <!-- Match Conditions & Settings Strip -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs" style="border-color: var(--border);">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <select id="weather-select" class="form-select text-xs font-semibold" style="padding: 3px 7px;" title="Pre-Game Weather (d8)">
+                ${WEATHER_LIST.map(wl => `<option value="${wl.id}" ${state.weather === wl.id ? "selected" : ""}>d8 ${wl.roll}: ${esc(wl.name)}</option>`).join("")}
+              </select>
+              <button type="button" data-action="roll-weather" class="btn-outline px-2.5 py-1 text-xs">d8 Weather</button>
+              <button type="button" data-action="roll-oddity" class="btn-outline px-2.5 py-1 text-xs">2d10 Oddity</button>
+              ${tipBtn("weather")}
+            </div>
             <div class="flex flex-wrap items-center gap-2.5 text-xs num" style="color: var(--muted-foreground);">
-              <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                <span class="font-semibold" style="color: var(--foreground);">Ticks/Q</span>
-                <select id="ticks-per-q-select" class="form-select text-xs font-semibold" style="padding: 2px 6px;" title="Regulation ticks per quarter (10–25)">
-                  ${TICKS_PER_Q_OPTIONS.map(n => `<option value="${n}" ${(state.regTicksPerQ || 25) === n ? "selected" : ""}>${n}</option>`).join("")}
-                </select>
-              </label>
-              <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                <input type="checkbox" id="toggle-hfa" ${state.homeFieldAdv ? "checked" : ""} />
-                <span>Home Field (+2 Q4)</span>
-              </label>
-              <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                <input type="checkbox" id="toggle-rk" ${state.rookiePenalties ? "checked" : ""} />
-                <span>Rookie (−1 PT)</span>
-              </label>
+              <span class="inline-flex items-center gap-1.5">
+                <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                  <span class="font-semibold" style="color: var(--foreground);">Ticks/Q</span>
+                  <select id="ticks-per-q-select" class="form-select text-xs font-semibold" style="padding: 2px 6px;" title="Regulation ticks per quarter (10–25)">
+                    ${TICKS_PER_Q_OPTIONS.map(n => `<option value="${n}" ${(state.regTicksPerQ || 25) === n ? "selected" : ""}>${n}</option>`).join("")}
+                  </select>
+                </label>
+                ${tipBtn("ticks")}
+              </span>
+              <span class="inline-flex items-center gap-2">
+                <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" id="toggle-hfa" ${state.homeFieldAdv ? "checked" : ""} />
+                  <span>Home Field (+2 Q4)</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" id="toggle-rk" ${state.rookiePenalties ? "checked" : ""} />
+                  <span>Rookie (−1 PT)</span>
+                </label>
+                ${tipBtn("house-rules")}
+              </span>
             </div>
           </div>
-        </header>
+        </section>
       `;
     }
 
@@ -1802,6 +1996,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-xs font-extrabold uppercase tracking-wider">⏱ Tick Monitor</span>
+              ${tipBtn("tick-monitor")}
               <span class="pill pill-primary num">${ticksRemaining()} / ${total} left</span>
               <span class="pill pill-muted">${state.quarter <= 4 ? `Quarter ${state.quarter}` : "Overtime"}</span>
               ${(state.quarter === 2 || state.quarter === 4) ? `<span class="text-xs font-semibold" style="color: var(--warning);">Box ${total - 3} = 2-Min Warning (4 left)</span>` : ""}
@@ -1832,7 +2027,10 @@
         <div class="surface-card p-3 space-y-2.5">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--muted-foreground);">Down & Distance Monitor</div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--muted-foreground);">Down & Distance Monitor</span>
+                ${tipBtn("down-distance")}
+              </div>
               <div class="flex items-baseline gap-2.5 flex-wrap mt-0.5">
                 ${state.phase === "NORMAL" ? `
                   <span class="text-2xl sm:text-3xl font-black num tracking-tight" style="color: ${state.down === 4 ? "var(--warning)" : "var(--foreground)"};">${ordinal(state.down)} & ${togoText}</span>
@@ -2018,8 +2216,9 @@
       return `
         <div class="surface-card p-3 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <span class="text-sm font-extrabold">Playcaller</span>
+              ${tipBtn("playcaller")}
               <div class="inline-flex rounded-lg border p-0.5" style="border-color: var(--border); background: var(--background);">
                 <button type="button" data-action="dice-mode" data-mode="auto" class="px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer" style="${!isManual ? "background: var(--primary); color: var(--primary-foreground);" : "color: var(--muted-foreground);"}">🎲 Auto-Roll</button>
                 <button type="button" data-action="dice-mode" data-mode="manual" class="px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer" style="${isManual ? "background: var(--primary); color: var(--primary-foreground);" : "color: var(--muted-foreground);"}">✍️ Physical Dice</button>
@@ -2139,9 +2338,12 @@
       const lp = state.lastPlay;
       if (!lp) {
         return `
-          <div class="surface-card p-4 text-center space-y-1">
-            <div class="text-sm font-bold">Ready for Kickoff!</div>
-            <div class="text-xs" style="color: var(--muted-foreground);">Pick a play above or enter your physical dice. Every die, trait bonus, and yardage lookup appears right here.</div>
+          <div class="surface-card p-4 text-center space-y-1.5">
+            <div class="flex items-center justify-center gap-1.5">
+              <span class="text-sm font-bold">Ready for Kickoff!</span>
+              ${tipBtn("last-play")}
+            </div>
+            <div class="text-xs" style="color: var(--muted-foreground);">Pick a play on the left or enter your physical dice. Every die, trait bonus, and yardage lookup appears right here.</div>
           </div>
         `;
       }
@@ -2149,7 +2351,10 @@
       return `
         <div class="surface-card p-3 sm:p-4 space-y-2.5 ${clsMap[lp.kind] || "play-row-norm"}">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-black uppercase tracking-wider" style="color: var(--primary);">${esc(lp.title)}</span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-black uppercase tracking-wider" style="color: var(--primary);">${esc(lp.title)}</span>
+              ${tipBtn("last-play")}
+            </div>
             <span class="pill pill-muted">${esc(lp.clock)}</span>
           </div>
           <div class="text-sm sm:text-base font-extrabold leading-snug">${esc(lp.headline)}</div>
@@ -2198,6 +2403,18 @@
     function renderPlayTab() {
       return `
         <div class="space-y-3">
+          ${!welcomeDismissed ? `
+            <div class="welcome-banner px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div class="text-xs sm:text-sm leading-snug">
+                <strong>New to PIGSKIN?</strong> Roll <strong>low on d100</strong> to move the chains! Tap any <strong style="color: var(--primary);">?</strong> icon for pop-up tips, or start the quick tour.
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-action="open-tour" class="btn-primary px-2.5 sm:px-3 py-1.5 text-xs">🎯 <span class="sm:hidden">Quick Tour</span><span class="hidden sm:inline">Start Quick Tour</span></button>
+                <button type="button" data-action="tab" data-tab="rules" class="btn-outline px-2.5 py-1.5 text-xs">📖 <span class="sm:hidden">Rules</span><span class="hidden sm:inline">Beginner Rules</span></button>
+                <button type="button" data-action="dismiss-welcome" class="btn-outline px-2 py-1.5 text-xs" title="Hide welcome banner">✕</button>
+              </div>
+            </div>
+          ` : ""}
           ${renderFieldSVG()}
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
             <div class="lg:col-span-8 space-y-3">
@@ -2283,6 +2500,7 @@
                 <button type="button" data-action="save-custom" class="btn-outline px-2.5 py-1.5 text-xs">💾 Save Preset</button>
                 <button type="button" data-action="open-draftee" class="btn-outline px-2.5 py-1.5 text-xs">🎲 Roll Draftee</button>
                 <button type="button" data-action="export-team" class="btn-outline px-2.5 py-1.5 text-xs">Export JSON</button>
+                ${tipBtn("team-builder")}
               </div>
             </div>
 
@@ -2302,11 +2520,12 @@
                   ${["Balanced","Run-Heavy","Pass-Heavy"].map(s => `<option value="${s}" ${t.style === s ? "selected" : ""}>${s}</option>`).join("")}
                 </select>
               </label>
-              <label class="md:col-span-2 text-xs font-bold flex flex-col gap-1">DEF Die (DD)
-                <select data-team-field="dd" class="form-select">
+              <div class="md:col-span-2 text-xs font-bold flex flex-col gap-1">
+                <div class="flex items-center gap-1"><label for="team-dd-select">DEF Die (DD)</label>${tipBtn("def-die")}</div>
+                <select id="team-dd-select" data-team-field="dd" class="form-select">
                   ${DD_OPTIONS.map(d => `<option value="${d.value}" ${t.dd === d.value ? "selected" : ""}>${esc(d.label)}</option>`).join("")}
                 </select>
-              </label>
+              </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2">
               ${t.note ? `<div class="text-xs px-2.5 py-1.5 rounded-md border flex-1 min-w-[200px]" style="border-color: var(--border); color: var(--muted-foreground); background: color-mix(in srgb, var(--foreground) 3%, var(--card));"><strong style="color: var(--foreground);">${esc(t.div || "Team")}:</strong> ${esc(t.note)}</div>` : `<div></div>`}
@@ -2332,7 +2551,10 @@
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
             <!-- QBs -->
             <div class="surface-card p-3 sm:p-4 space-y-3">
-              <h3 class="text-sm font-extrabold">Quarterbacks (PT Target & Scramble RT)</h3>
+              <div class="flex items-center gap-1.5">
+                <h3 class="text-sm font-extrabold">Quarterbacks (PT Target & Scramble RT)</h3>
+                ${tipBtn("ratings-traits")}
+              </div>
               ${["qb1","qb2"].map((k, i) => `
                 <div class="surface-subtle p-2.5 space-y-1.5">
                   <div class="grid grid-cols-6 sm:grid-cols-12 gap-2 items-end">
@@ -2357,7 +2579,10 @@
 
             <!-- RBs & Kicker -->
             <div class="surface-card p-3 sm:p-4 space-y-3">
-              <h3 class="text-sm font-extrabold">Running Backs (RT Target) & Kicker (KR)</h3>
+              <div class="flex items-center gap-1.5">
+                <h3 class="text-sm font-extrabold">Running Backs (RT Target) & Kicker (KR)</h3>
+                ${tipBtn("ratings-traits")}
+              </div>
               ${["rb1","rb2"].map((k, i) => `
                 <div class="surface-subtle p-2.5 space-y-1.5">
                   <div class="grid grid-cols-12 gap-2 items-end">
@@ -2389,7 +2614,10 @@
           <div class="surface-card p-3 sm:p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-sm font-extrabold">Pass Catchers & d10 Target Slots</h3>
+                <div class="flex items-center gap-1.5">
+                  <h3 class="text-sm font-extrabold">Pass Catchers & d10 Target Slots</h3>
+                  ${tipBtn("receiver-pips")}
+                </div>
                 <p class="text-xs" style="color: var(--muted-foreground);">Assign pips (sum should equal 10). Toggle any trait checkbox on or off for instant scouting tweaks.</p>
               </div>
               <span class="pill ${pipSum === 10 ? "pill-success" : "pill-warning"} num">Pips total: ${pipSum} / 10</span>
@@ -2527,7 +2755,14 @@
       return `
         <div class="space-y-3">
           <!-- Line Score -->
-          <div class="surface-card p-3 sm:p-4 overflow-x-auto">
+          <div class="surface-card p-3 sm:p-4 space-y-2 overflow-x-auto">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <h2 class="text-sm font-extrabold">Live Box Score &amp; Quarter Summary</h2>
+                ${tipBtn("box-score")}
+              </div>
+              <span class="text-xs" style="color: var(--muted-foreground);">Auto-updated after every snap</span>
+            </div>
             <table class="w-full text-xs num">
               <thead>
                 <tr class="border-b" style="border-color: var(--border); color: var(--muted-foreground);">
@@ -2618,7 +2853,7 @@
           <div class="surface-card p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-sm sm:text-base font-extrabold">Full PIGSKIN Rulebook (PDF)</h2>
-              <p class="text-xs" style="color: var(--muted-foreground);">Everything you need to play is summarized below — open the 12-page PDF anytime for deep examples & draft rules.</p>
+              <p class="text-xs" style="color: var(--muted-foreground);">Everything you need to start playing is right below — open the 12-page PDF anytime for deep examples &amp; draft rules.</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <a href="./PIGSKIN_Football_with_Dice.pdf" target="_blank" rel="noopener" class="btn-primary px-3 py-1.5 text-xs" style="text-decoration:none; display:inline-flex; align-items:center;">📄 Open PDF</a>
@@ -2626,31 +2861,93 @@
             </div>
           </div>
 
-          <!-- 4-Step Quick Start -->
-          <div class="surface-card p-4 space-y-3">
+          <!-- Beginner-Friendly Step-by-Step Getting Started Guide -->
+          <div class="surface-card p-4 sm:p-5 space-y-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-base font-extrabold">How to Play — Quick Start</h2>
-              <span class="pill pill-primary">Dice: d100 • d20 • d12 • d10 • d8 • d6 • d4</span>
+              <div>
+                <h2 class="text-base sm:text-lg font-extrabold">Getting Started — Step-by-Step Guide</h2>
+                <p class="text-xs" style="color: var(--muted-foreground);">First time playing? Follow these 6 simple steps — you'll be calling plays in under 2 minutes.</p>
+              </div>
+              <button type="button" data-action="open-tour" class="tip-pill-btn">🎯 Launch 5-Step Pop-Up Tour</button>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-              <div class="surface-subtle p-3 space-y-1">
-                <div class="font-extrabold uppercase" style="color: var(--primary);">1. Pregame & Kickoff</div>
-                <p>Pick teams (<strong>New Game</strong>), roll Weather (<strong>d8</strong>), and roll any <strong>IN−</strong> QB (d6: 1–2 −3, 3–4 0, 5–6 +3 PT). Flip for kickoff; receiving team returns <strong>d12</strong>.</p>
+
+            <div class="golden-rule-box space-y-1 text-xs sm:text-sm">
+              <div class="font-extrabold" style="color: var(--primary);">The One Golden Rule: Low rolls on d100 are good for the offense!</div>
+              <p>Every quarterback and running back has a target number (like <strong>64</strong> or <strong>52</strong>). Roll <strong>at or below</strong> your play's target on a <strong>d100</strong> (1–100), and your play succeeds!</p>
+            </div>
+
+            <div class="space-y-2.5 text-xs sm:text-sm">
+              <div class="guide-step">
+                <span class="step-num" aria-hidden="true">1</span>
+                <div class="space-y-1 min-w-0">
+                  <div class="font-extrabold">Pick Your Teams &amp; Game Length</div>
+                  <p style="color: var(--muted-foreground);">Tap <strong style="color: var(--foreground);">New Game</strong> at the top right (or visit <strong style="color: var(--foreground);">Teams &amp; Traits</strong> to pick any of the 32 NFL clubs or build your own with <strong style="color: var(--foreground);">＋ Create Team</strong>). Choose <strong style="color: var(--foreground);">Ticks per Quarter</strong> — <strong style="color: var(--foreground);">25 ticks</strong> gives a full NFL game, or pick <strong style="color: var(--foreground);">10–15 ticks</strong> for a fast match! Flip the coin and roll <strong style="color: var(--foreground);">d8 Weather</strong> to kick off.</p>
+                </div>
               </div>
-              <div class="surface-subtle p-3 space-y-1">
-                <div class="font-extrabold uppercase" style="color: var(--primary);">2. Call Play & Roll d100</div>
-                <p>Pick a play from the <strong>Play Call</strong> dropdown (<strong>Auto-Roll</strong> or <strong>Physical Dice</strong>). Add the opponent's <strong>DEF Die (DD)</strong> to your <strong>d100</strong>. <strong>Low rolls are good!</strong></p>
+
+              <div class="guide-step">
+                <span class="step-num" aria-hidden="true">2</span>
+                <div class="space-y-1 min-w-0">
+                  <div class="font-extrabold">Choose Auto-Roll or Physical Tabletop Dice</div>
+                  <p style="color: var(--muted-foreground);">On <strong style="color: var(--foreground);">Play Game</strong>, keep <strong style="color: var(--foreground);">🎲 Auto-Roll</strong> selected to run snaps with a single tap — or switch to <strong style="color: var(--foreground);">✍️ Physical Dice</strong> to roll real dice at the table (<span class="num">d100, d20, d12, d10, d8, d6, d4</span>) and type in your numbers. <em>Leave any manual box blank and the app rolls just that die for you.</em></p>
+                </div>
               </div>
-              <div class="surface-subtle p-3 space-y-1">
-                <div class="font-extrabold uppercase" style="color: var(--primary);">3. Read Result</div>
-                <p><strong>Natural doubles (11–88)</strong> = Flag! Check <strong>Sack/TO/Fumble</strong> zones at the top end. Otherwise: <strong>≤ Target</strong> = gain (roll <strong>d20</strong> yds; pass also rolls <strong>d10</strong> target).</p>
+
+              <div class="guide-step">
+                <span class="step-num" aria-hidden="true">3</span>
+                <div class="space-y-1 min-w-0">
+                  <div class="font-extrabold">Call a Play &amp; Roll d100 + Defense Die (DD)</div>
+                  <p style="color: var(--muted-foreground);">Pick a play from the <strong style="color: var(--foreground);">Play Call</strong> dropdown (<em>Run, QB Scramble, Short / Std / Deep / Sideline Pass, FG,</em> or <em>Punt</em> — or tap <strong style="color: var(--foreground);">🤖 Coach</strong> for a suggestion). Roll <strong style="color: var(--foreground);">d100</strong> and adjust it by the opponent's <strong style="color: var(--foreground);">Defense Die (DD)</strong>: tough defenses (<span class="num">+d4</span> to <span class="num">+d8</span>) <strong>add</strong> to your roll (harder), while soft defenses (<span class="num">−d4</span> to <span class="num">−d8</span>) <strong>subtract</strong> (easier!).</p>
+                  <p style="color: var(--muted-foreground);">Before checking the target, glance at the <strong style="color: var(--foreground);">raw d100</strong>: <strong style="color: var(--foreground);">Natural Doubles (11, 22… 88)</strong> = Yellow Flag (roll d10 on the Penalty Chart, 0 ticks), and the <strong style="color: var(--foreground);">high 90s (89–100)</strong> enter the Sack, Fumble, or Pass Turnover danger zone.</p>
+                </div>
               </div>
-              <div class="surface-subtle p-3 space-y-1">
-                <div class="font-extrabold uppercase" style="color: var(--primary);">4. Clock, Chains & Score</div>
-                <p>Each quarter has <strong>25 ticks</strong> by default (set <strong>10–25</strong> in steps of 5; last 4 in Q2/Q4 = 2-Min Warning). Reach 10 yds for a 1st down. <strong>TD = 6</strong> (+PAT/2PT), <strong>FG = 3</strong>, <strong>Safety = 2</strong>. Tied? <strong>OT = 10 ticks</strong> (2 TO each).</p>
+
+              <div class="guide-step">
+                <span class="step-num" aria-hidden="true">4</span>
+                <div class="space-y-1 min-w-0">
+                  <div class="font-extrabold">Compare to Your Target &amp; Roll Yardage (d20)</div>
+                  <ul class="space-y-1 list-disc pl-4" style="color: var(--muted-foreground);">
+                    <li><strong style="color: var(--foreground);">Modified roll ≤ Target (Success!):</strong> Roll <strong style="color: var(--foreground);">d20</strong> to find yards gained on the Yardage Table below. On passes, also roll <strong style="color: var(--foreground);">d10</strong> to see which receiver caught it (pips total 10). Rolling a <strong style="color: var(--foreground);">20</strong> sparks a <strong style="color: var(--foreground);">Breakaway</strong> (or instant TD Bomb on a Deep Pass!).</li>
+                    <li><strong style="color: var(--foreground);">Modified roll &gt; Target (Stopped / Incomplete):</strong> A missed pass is incomplete (0 yds, clock stops). A missed run is stuffed at the line — check the <strong style="color: var(--foreground);">ones digit</strong> of your modified roll (<span class="num">1–2 = −1 yd • 3–4 = 0 • 5–6 = +1 • 7–8 = +2 • 9–0 = +3</span>).</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="guide-step">
+                <span class="step-num" aria-hidden="true">5</span>
+                <div class="space-y-1 min-w-0">
+                  <div class="font-extrabold">Track Downs, the Tick Clock &amp; Scoring</div>
+                  <p style="color: var(--muted-foreground);">Just like the NFL, gain <strong style="color: var(--foreground);">10 yards in 4 downs</strong> for a fresh <strong style="color: var(--foreground);">1st &amp; 10</strong>. Quarters run on <strong style="color: var(--foreground);">Ticks</strong>: runs, sacks, turnovers, and completions cost <strong style="color: var(--foreground);">1 tick</strong>; incomplete passes, <strong style="color: var(--foreground);">Sideline Passes</strong>, flags, punts, field goals, and kickoffs cost <strong style="color: var(--foreground);">0 ticks</strong>. Spend any of your <strong style="color: var(--foreground);">3 Timeouts per half</strong> (tap a <strong style="color: var(--foreground);">TO</strong> badge) to restore 1 tick. The last <strong style="color: var(--foreground);">4 ticks</strong> of Q2 &amp; Q4 are the <strong style="color: var(--foreground);">2-Minute Warning</strong>.</p>
+                  <p style="color: var(--muted-foreground);"><strong style="color: var(--foreground);">Scoring:</strong> Touchdown = <strong style="color: var(--foreground);">6</strong> (+1 PAT kick or 2-pt try from the 2), Field Goal = <strong style="color: var(--foreground);">3</strong>, Safety = <strong style="color: var(--foreground);">2</strong>. Tied after Q4? Play a <strong style="color: var(--foreground);">10-tick Overtime</strong> (2 TO each)!</p>
+                </div>
+              </div>
+
+              <div class="guide-step">
+                <span class="step-num" aria-hidden="true">6</span>
+                <div class="space-y-1 min-w-0">
+                  <div class="font-extrabold">See One Complete Snap in Action (Worked Example)</div>
+                  <ul class="space-y-1 list-disc pl-4" style="color: var(--muted-foreground);">
+                    <li><strong style="color: var(--foreground);">Setup:</strong> It's <strong>1st &amp; 10</strong>. You call <strong style="color: var(--foreground);">STD PASS</strong>. Your QB's Pass Target (<span class="num">PT</span>) is <strong style="color: var(--foreground);">66</strong>, so Standard Pass (<span class="num">PT − 3</span>) needs <strong style="color: var(--foreground);">≤ 63</strong>. The opponent has a Strong Defense (<strong style="color: var(--foreground);">+d4</strong>).</li>
+                    <li><strong style="color: var(--foreground);">Roll:</strong> You roll <strong style="color: var(--foreground);">48</strong> on d100 and <strong style="color: var(--foreground);">+3</strong> on d4 → Modified total = <strong style="color: var(--foreground);">51</strong>. Not doubles, not in the sack zone, and <strong style="color: var(--foreground);">51 ≤ 63 → COMPLETION!</strong></li>
+                    <li><strong style="color: var(--foreground);">Result:</strong> You roll <strong style="color: var(--foreground);">d10 = 2</strong> (WR1 catches it!) and <strong style="color: var(--foreground);">d20 = 14</strong> (Pass Std table = <strong style="color: var(--foreground);">11 yards</strong>). First down, 1 tick used — the app moves the ball and updates stats automatically!</li>
+                  </ul>
+                </div>
               </div>
             </div>
-            <p class="text-xs" style="color: var(--muted-foreground);"><strong>Tip:</strong> In <strong>Physical Dice</strong> mode, roll real dice at the table and type them in (leave any box blank to let the app roll just that die). Each team gets <strong>3 timeouts per half</strong> (spending 1 restores 1 clock tick after a running-clock play).</p>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color: var(--border);">
+              <span class="text-xs" style="color: var(--muted-foreground);">Tip: Look for the blue <strong style="color: var(--primary);">?</strong> circles across the app for quick pop-up reminders anytime.</span>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" data-action="tab" data-tab="teams" class="btn-outline px-3 py-1.5 text-xs">⚙️ Browse 32 NFL Teams</button>
+                <button type="button" data-action="tab" data-tab="play" class="btn-primary px-4 py-1.5 text-xs">🏈 Go to Play Game →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Reference Charts Divider -->
+          <div class="px-1 pt-1 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-sm font-extrabold uppercase tracking-wider" style="color: var(--muted-foreground);">Quick Reference Charts</h2>
+            <span class="text-xs" style="color: var(--muted-foreground);">Auto-Roll handles all lookups for you — use these tables anytime when rolling physical dice!</span>
           </div>
 
           <!-- Play Call Reference Table -->
@@ -2790,7 +3087,7 @@
                 <li><strong>Run/Scramble Fumble:</strong> Roll d6: 1–3 Offense recovers (0–3 loss), 4–6 <strong>Defense ball!</strong> (1 tick)</li>
                 <li><strong>Sack Zone:</strong> QB loses <strong>d6</strong> yds (1 tick; safety if tackled in own end zone).</li>
                 <li><strong>Pass TO Check (d6):</strong> 1–4 <strong>INT</strong> (+5 / +15 Deep, d20 return, 20 = Pick-6), 5 <strong>Strip-Sack</strong> (d6+3 yds, 4–6 lost), 6 Deflected Incomplete (0t).</li>
-                <li><strong>Kickoff (d12):</strong> 1 = Own 20 • 2–9 = Own 30 • 10 = Own 36 • 11 = Own 45 • 12 = Opp 45 (d20=20 TD). <em>Onside: d100 ≤ 15.</em></li>
+                <li><strong>Kickoff (d12):</strong> 1 = Own 20 • 2–9 = Own 30 • 10 = Own 36 • 11 = Own 45 • 12 = Opp 45 (d20=20 TD). <em>Onside: d100 ≤ 12.</em></li>
                 <li><strong>Punt (2d6):</strong> 2 = Shank (25 net) • 3–11 = 35+2d6 net • 12 = Coffin Corner (Opp 8 or 35 net). Touchback = Opp 20.</li>
               </ul>
             </div>
@@ -2853,6 +3150,76 @@
     // =========================================================================
     function closeModal() {
       document.getElementById("modal-root").innerHTML = "";
+    }
+
+    function showTipModal(tipId) {
+      const tip = TIPS_CATALOG[tipId];
+      if (!tip) return;
+      document.getElementById("modal-root").innerHTML = `
+        <div class="modal-backdrop" data-modal-close="1">
+          <div class="surface-card p-5 max-w-md w-full space-y-3" role="dialog" aria-modal="true" aria-label="${esc(tip.title)}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="pill pill-primary">💡 Tip • ${esc(tip.cat)}</span>
+              <button type="button" class="btn-outline px-2 py-0.5 text-xs" data-modal-close="1">Close</button>
+            </div>
+            <h3 class="text-lg font-black leading-tight">${esc(tip.title)}</h3>
+            <p class="text-sm leading-snug" style="color: var(--muted-foreground);">${tip.body}</p>
+            ${tip.bullets && tip.bullets.length ? `
+              <ul class="space-y-1.5 list-disc pl-4 text-xs sm:text-sm leading-snug">
+                ${tip.bullets.map(b => `<li>${b}</li>`).join("")}
+              </ul>
+            ` : ""}
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color: #e5e7eb;">
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-action="open-tour" class="btn-outline px-2.5 py-1.5 text-xs">🎯 5-Step Tour</button>
+                <button type="button" data-action="modal-go-tab" data-tab="rules" class="btn-outline px-2.5 py-1.5 text-xs">📖 Full Rules</button>
+              </div>
+              <button type="button" class="btn-primary px-4 py-1.5 text-xs" data-modal-close="1">Got It!</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function showTourModal(stepIdx = 0) {
+      const idx = clamp(stepIdx, 0, TOUR_STEPS.length - 1);
+      const step = TOUR_STEPS[idx];
+      const isFirst = idx === 0;
+      const isLast = idx === TOUR_STEPS.length - 1;
+      document.getElementById("modal-root").innerHTML = `
+        <div class="modal-backdrop" data-modal-close="1">
+          <div class="surface-card p-5 max-w-lg w-full space-y-3.5" role="dialog" aria-modal="true" aria-label="${esc(step.title)}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="pill pill-primary">${esc(step.pill)}</span>
+              <button type="button" class="btn-outline px-2 py-0.5 text-xs" data-modal-close="1">Skip Tour</button>
+            </div>
+            <h3 class="text-lg font-black leading-tight">${esc(step.title)}</h3>
+            <p class="text-sm leading-snug" style="color: var(--muted-foreground);">${step.body}</p>
+            ${step.example ? `<div class="tip-example-box text-xs sm:text-sm leading-snug">${step.example}</div>` : ""}
+            ${step.bullets && step.bullets.length ? `
+              <ul class="space-y-1.5 list-disc pl-4 text-xs sm:text-sm leading-snug">
+                ${step.bullets.map(b => `<li>${b}</li>`).join("")}
+              </ul>
+            ` : ""}
+            <div class="flex items-center justify-center gap-1.5 pt-1" aria-hidden="true">
+              ${TOUR_STEPS.map((_, i) => `<button type="button" data-action="tour-step" data-step="${i}" class="tour-dot ${i === idx ? "active" : ""}" style="cursor:pointer;" title="Go to step ${i + 1}"></button>`).join("")}
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color: #e5e7eb;">
+              ${!isFirst
+                ? `<button type="button" data-action="tour-step" data-step="${idx - 1}" class="btn-outline px-3 py-1.5 text-xs">← Back</button>`
+                : `<button type="button" data-action="modal-go-tab" data-tab="rules" class="btn-outline px-3 py-1.5 text-xs">📖 Open Rules</button>`
+              }
+              <div class="flex items-center gap-2">
+                ${isLast ? `<button type="button" data-action="modal-go-tab" data-tab="rules" class="btn-outline px-3 py-1.5 text-xs">📖 Beginner Rules</button>` : ""}
+                ${!isLast
+                  ? `<button type="button" data-action="tour-step" data-step="${idx + 1}" class="btn-primary px-4 py-1.5 text-xs">Next →</button>`
+                  : `<button type="button" class="btn-primary px-4 py-1.5 text-xs" data-modal-close="1">Let's Play! 🏈</button>`
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     function showOddityModal() {
@@ -3412,6 +3779,21 @@
         addLog(`Saved "${t.name}" to your custom team presets!`, "flag", "SAVE");
         saveState(); render();
       }
+      else if (act === "open-tip") showTipModal(btn.dataset.tip);
+      else if (act === "open-tour") showTourModal(0);
+      else if (act === "tour-step") showTourModal(parseInt(btn.dataset.step, 10) || 0);
+      else if (act === "dismiss-welcome") {
+        welcomeDismissed = true;
+        try { localStorage.setItem(WELCOME_KEY, "1"); } catch {}
+        render();
+      }
+      else if (act === "modal-go-tab") {
+        closeModal();
+        state.activeTab = btn.dataset.tab || "play";
+        saveState();
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       else if (act === "open-draftee") showDrafteeModal();
       else if (act === "export-team") {
         const t = state.teams[state.editingTeamIdx];
@@ -3422,6 +3804,10 @@
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1500);
       }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
     });
 
     // PWA Install Prompt
