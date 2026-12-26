@@ -130,7 +130,7 @@
         { code: "PB-", name: "Leaky Pass", type: "neg", desc: "Sack Zone +2 (cap ±4)" },
         { code: "RB+", name: "Roadgraders", type: "pos", desc: "+3 RT on all runs" },
         { code: "RB-", name: "Soft Run", type: "neg", desc: "−3 RT on all runs" },
-        { code: "FL-", name: "Flag-Prone", type: "neg", desc: "Off penalties lose 5 extra yds" },
+        { code: "FL-", name: "Flag-Prone", type: "neg", desc: "d10=6 flag flips to False Start (Off −5)" },
       ],
       DEF: [
         { code: "PR+", name: "Pass Rush", type: "pos", desc: "Sack Zone +2 (cap ±4)" },
@@ -648,6 +648,15 @@
       return sp.sign * rand(sp.sides);
     }
 
+    function parseManualDD(rawInput, ddStr) {
+      const sp = ddSpec(ddStr);
+      if (sp.sides === 0) return 0;
+      const parsed = parseInt(rawInput, 10);
+      if (isNaN(parsed)) return rollDD(ddStr);
+      const mag = clamp(Math.abs(parsed), 0, sp.sides);
+      return mag === 0 ? 0 : sp.sign * mag;
+    }
+
     function ticksRemaining() {
       return Math.max(0, state.ticksPerQ - state.ticksUsed);
     }
@@ -686,12 +695,19 @@
     }
 
     function fgBaseTarget(eff) {
-      if (eff <= 29) return 97;
-      if (eff <= 39) return 92;
-      if (eff <= 49) return 83;
-      if (eff <= 54) return 72;
-      if (eff <= 59) return 57;
-      return 38;
+      if (eff <= 27) return 97;
+      if (eff <= 37) return 92;
+      if (eff <= 42) return 85;
+      if (eff <= 47) return 77;
+      if (eff <= 50) return 68;
+      if (eff <= 53) return 58;
+      if (eff <= 56) return 45;
+      if (eff <= 59) return 30;
+      if (eff <= 62) return 15;
+      if (eff <= 65) return 5;
+      if (eff <= 67) return 2;
+      if (eff <= 69) return 1;
+      return 0;
     }
 
     function hasTrait(list, code) {
@@ -793,17 +809,33 @@
       const k = offTeam.k;
       const dist = (100 - yl) + 17;
       let kr = k.kr;
+      const hasLg = hasTrait(k.traits, "LG+");
       const mods = [];
-      if (hasTrait(k.traits, "LG+") && dist >= 50) { kr += 4; mods.push("LG+ +4 KR"); }
+      if (hasLg && dist >= 50) { kr += 4; mods.push("LG+ +4 KR"); }
       if (state.weather === "dome") { kr += 2; mods.push("Dome +2 KR"); }
       if (state.weather === "cold") { kr -= 4; mods.push("Cold −4 KR"); }
       if (state.weather === "wind") { kr -= 6; mods.push("Wind −6 KR"); }
-      const eff = dist - (kr - 50);
+      const adj = clamp(kr - 50, -8, 6);
+      const eff = dist - adj;
       let tgt = fgBaseTarget(eff);
-      if (hasTrait(k.traits, "AC+") && dist < 45) { tgt += 5; mods.push("AC+ +5"); }
-      if (hasTrait(k.traits, "CL+") && state.quarter >= 4 && state.score[offIdx] <= state.score[1 - offIdx]) { tgt += 8; mods.push("CL+ +8"); }
-      if (hasTrait(k.traits, "SH-")) { tgt -= 5; mods.push("SH− −5"); }
-      tgt = clamp(tgt, 5, 99);
+      if (tgt > 0) {
+        if (hasTrait(k.traits, "AC+") && dist < 45) { tgt += 5; mods.push("AC+ +5"); }
+        if (hasTrait(k.traits, "CL+") && state.quarter >= 4 && state.score[offIdx] <= state.score[1 - offIdx]) { tgt += 8; mods.push("CL+ +8"); }
+        if (hasTrait(k.traits, "SH-")) { tgt -= 5; mods.push("SH− −5"); }
+      }
+      // Realistic NFL physical distance ceilings (over 65 yds ≈ almost 0%, 70+ = 0%)
+      if (dist >= 70) {
+        tgt = 0;
+      } else if (dist >= 68) {
+        tgt = Math.min(tgt, (hasLg || kr >= 56) ? 1 : 0);
+      } else if (dist >= 66) {
+        tgt = Math.min(tgt, hasLg ? 3 : 1);
+      } else if (dist >= 64) {
+        tgt = Math.min(tgt, hasLg ? 15 : 9);
+      } else if (dist >= 62) {
+        tgt = Math.min(tgt, hasLg ? 26 : 18);
+      }
+      tgt = clamp(tgt, 0, 99);
       return { dist, eff, kr, tgt, mods };
     }
 
@@ -983,45 +1015,47 @@
       const startAbs = toAbs(offIdx, startYl);
       const isRun = play === "RUN" || play === "SCRAMBLE";
 
-      const raw = manual ? clamp(parseInt(manual.d100, 10) || 1, 1, 100) : rand(100);
+      const rawStr = manual && manual.d100 !== undefined ? String(manual.d100).trim() : "";
+      const raw = rawStr === ""
+        ? rand(100)
+        : (rawStr === "00" || rawStr === "0") ? 100 : clamp(parseInt(rawStr, 10) || rand(100), 1, 100);
       const rawDisplay = raw === 100 ? "00" : String(raw).padStart(2, "0");
 
       // 1) CHECK NATURAL DOUBLES (11, 22, 33, 44, 55, 66, 77, 88) = YELLOW FLAG!
       if ([11,22,33,44,55,66,77,88].includes(raw)) {
         const pr = manual?.d10 ? clamp(parseInt(manual.d10, 10), 1, 10) : rand(10);
         let penTeam = offIdx, py = 5, autoFd = false, pname = "False Start";
+        let flTriggered = false;
         if (pr <= 2) { penTeam = offIdx; py = 5; pname = "False Start"; }
         else if (pr <= 4) { penTeam = offIdx; py = 10; pname = "Offensive Holding"; }
         else if (pr === 5) { penTeam = offIdx; py = 5; pname = "Illegal Shift / Delay"; }
+        else if (pr === 6 && hasTrait(offTeam.olTraits, "FL-")) {
+          penTeam = offIdx; py = 5; pname = "False Start"; flTriggered = true;
+        }
         else if (pr <= 7) { penTeam = dfnIdx; py = 5; pname = "Offsides / Encroachment"; }
         else if (pr === 8) { penTeam = dfnIdx; py = 5; autoFd = true; pname = "Defensive Holding"; }
         else if (pr === 9) { penTeam = dfnIdx; py = 15; autoFd = true; pname = "Roughness / Facemask"; }
         else {
-          if (isRun) { penTeam = offIdx; py = 10; pname = "Offensive Holding (Run)"; }
+          if (isRun) { penTeam = offIdx; py = 10; pname = "Offensive Holding"; }
           else { penTeam = dfnIdx; py = 15; autoFd = true; pname = "Pass Interference"; }
-        }
-        let extraFl = false;
-        if (penTeam === offIdx && hasTrait(offTeam.olTraits, "FL-")) {
-          py += 5;
-          extraFl = true;
         }
         let actualPy = py;
         let fdText = "";
         if (penTeam === offIdx) {
-          actualPy = state.yl < py * 2 ? Math.max(0, Math.floor((state.yl - 1) / 2)) : py;
-          if (state.yl === 1) actualPy = 0;
+          actualPy = state.yl < py * 2 ? Math.floor(state.yl / 2) : py;
+          if (state.yl <= 1) actualPy = 0;
           state.yl = Math.max(1, state.yl - actualPy);
           state.togo += actualPy;
         } else {
           const distToGl = 100 - state.yl;
           actualPy = distToGl < py * 2 ? Math.max(1, Math.floor(distToGl / 2)) : py;
-          if (distToGl === 1) actualPy = 0;
+          if (distToGl <= 1) actualPy = 0;
           state.yl = Math.min(99, state.yl + actualPy);
           if (autoFd || actualPy >= state.togo) {
             state.down = 1;
             state.togo = Math.min(10, 100 - state.yl);
             state.stats[offIdx].firstDowns += 1;
-            fdText = " • AUTO 1ST DOWN!";
+            fdText = autoFd ? " • AUTO 1ST DOWN!" : " • 1ST DOWN!";
           } else {
             state.togo -= actualPy;
           }
@@ -1031,6 +1065,7 @@
         const halfNote = actualPy < py ? " (half the distance)" : "";
         const headline = `YELLOW FLAG! ${pname} on ${state.teams[penTeam].abbr} (${penTeam === offIdx ? "−" : "+"}${actualPy} yds${halfNote})${fdText}`;
         state.lastVisual = { fromAbs: startAbs, toAbs: toAbs(offIdx, state.yl), type: "flag", label: `FLAG ${penTeam === offIdx ? "−" : "+"}${actualPy}` };
+        const downNote = fdText ? "0 clock ticks • New 1st down" : "0 clock ticks • Replay down";
         state.lastPlay = {
           title: `FLAG • ${PLAY_META[play].short}`,
           headline,
@@ -1038,7 +1073,7 @@
             { label: "d100", val: rawDisplay, sub: "Doubles!" },
             { label: "Pen d10", val: pr, sub: pname.split(" ")[0] },
           ],
-          mods: extraFl ? ["OL FL−: +5 pen yds"] : ["0 clock ticks • Replay down"],
+          mods: flTriggered ? ["OL FL−: d10=6 → False Start (−5)", downNote] : [downNote],
           clock: "0 ticks",
           kind: "flag",
         };
@@ -1050,7 +1085,9 @@
       }
 
       // 2) ROLL DEFENSE DIE (+ oddity blitz if active)
-      let ddVal = manual && manual.dd !== "" && !isNaN(parseInt(manual.dd, 10)) ? parseInt(manual.dd, 10) : rollDD(defTeam.dd);
+      let ddVal = manual && manual.dd !== undefined && String(manual.dd).trim() !== ""
+        ? parseManualDD(manual.dd, defTeam.dd)
+        : rollDD(defTeam.dd);
       const dice = [{ label: "d100", val: rawDisplay, sub: "raw" }, { label: `DD (${defTeam.dd})`, val: ddVal >= 0 ? `+${ddVal}` : `${ddVal}`, sub: defTeam.abbr }];
       const extraMods = [];
       if (hasTrait(defTeam.defTraits, "RZ+") && state.yl >= 80) {
@@ -1505,7 +1542,8 @@
       const offIdx = state.off, dfnIdx = 1 - offIdx;
       const offTeam = state.teams[offIdx];
       const info = computeFgInfo(offIdx);
-      const r = manualRoll ? clamp(parseInt(manualRoll, 10), 1, 100) : rand(100);
+      const mrStr = manualRoll !== null && manualRoll !== undefined ? String(manualRoll).trim() : "";
+      const r = mrStr === "" ? rand(100) : (mrStr === "00" || mrStr === "0") ? 100 : clamp(parseInt(mrStr, 10) || rand(100), 1, 100);
       const startAbs = toAbs(offIdx, state.yl);
 
       state.stats[offIdx].fga += 1;
@@ -1675,16 +1713,16 @@
       const style = offTeam.style;
 
       // Buzzer-beater Field Goal at end of half/game (1 tick left)
-      if ((q === 2 || q >= 4) && tLeft <= 1 && fg.dist <= 60 && (q === 2 || (diff <= 0 && diff >= -3))) {
+      if ((q === 2 || q >= 4) && tLeft <= 1 && fg.dist <= 62 && fg.tgt >= 25 && (q === 2 || (diff <= 0 && diff >= -3))) {
         return { play: "FG", reason: `Buzzer-beater FG attempt (${fg.dist} yds, ${fg.tgt}%)!` };
       }
 
       if (state.down === 4) {
         if (q === 5 && diff < -3) return { play: state.togo >= 8 ? "DEEP" : "STD", reason: "Overtime — need a TD to stay alive!" };
-        if (q >= 4 && tLeft <= 6 && diff < 0 && (diff < -3 || fg.dist > 58)) return { play: state.togo >= 8 ? "DEEP" : "STD", reason: "Late comeback — go for it!" };
+        if (q >= 4 && tLeft <= 6 && diff < 0 && (diff < -3 || fg.tgt < 25)) return { play: state.togo >= 8 ? "DEEP" : "STD", reason: "Late comeback — go for it!" };
         if (state.yl >= 97 && state.togo <= 2) return { play: "RUN", reason: "Goal-to-go inches — pound it!" };
         if (state.togo <= 1 && state.yl >= 42 && state.yl <= 68) return { play: "RUN", reason: "4th & 1 analytics go-for-it!" };
-        if (fg.dist <= 57) return { play: "FG", reason: `In FG range (${fg.dist} yds, ${fg.tgt}%)` };
+        if (fg.dist <= 60 && fg.tgt >= 40) return { play: "FG", reason: `In FG range (${fg.dist} yds, ${fg.tgt}%)` };
         return { play: "PUNT", reason: "Outside FG range — pin them deep." };
       }
       if (q >= 4 && tLeft <= 6 && diff < 0) {
@@ -2422,6 +2460,7 @@
       const slPre  = computePreSnapModifiers("SIDELINE", state.off);
       const fg     = computeFgInfo(state.off);
       const windAdj = state.weather === "wind" ? -4 : 0;
+      const defSp  = ddSpec(defTeam.dd);
 
       const skTxt = (sz) => sz.start > sz.end ? "No Sk" : `Sk ${sz.start}–${sz.end}`;
       const isSpecial = sel === "FG" || sel === "PUNT";
@@ -2530,14 +2569,14 @@
               ` : `
                 <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
                   <span class="font-bold">Enter table dice for <span style="color: var(--primary);">${PLAY_META[sel].label}</span> (Target ${curPre.target})</span>
-                  <span style="color: var(--muted-foreground);">Leave blank to auto-roll any die</span>
+                  <span style="color: var(--muted-foreground);">${defSp.sign < 0 ? `Leave blank to auto-roll • DD ${esc(defTeam.dd)} auto-applies as negative` : "Leave blank to auto-roll any die"}</span>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   <label class="text-xs font-semibold flex flex-col gap-1">d100 (1–100)
                     <input id="man-d100" type="number" min="1" max="100" placeholder="00=100" class="form-input num" />
                   </label>
                   <label class="text-xs font-semibold flex flex-col gap-1">DD (${esc(defTeam.dd)})
-                    <input id="man-dd" type="number" min="-8" max="8" placeholder="auto" class="form-input num" />
+                    <input id="man-dd" type="number" min="${-defSp.sides}" max="${defSp.sides}" placeholder="${defSp.sides === 0 ? "0 (none)" : defSp.sign < 0 ? `1–${defSp.sides} (auto −)` : `1–${defSp.sides} (auto +)`}" class="form-input num" ${defSp.sides === 0 ? "disabled" : ""} />
                   </label>
                   <label class="text-xs font-semibold flex flex-col gap-1">${sel === "RUN" || sel === "SCRAMBLE" ? "Pen d10" : "Target/Pen d10"}
                     <input id="man-d10" type="number" min="1" max="10" placeholder="1–10" class="form-input num" />
@@ -3284,16 +3323,23 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div class="surface-card p-4 space-y-2 text-xs">
               <h3 class="text-sm font-extrabold">Field Goals, PAT & 2-Point Try</h3>
-              <p><strong>FG Distance:</strong> (100 − yard line) + 17. <strong>Effective Dist:</strong> Dist − (KR − 50).</p>
+              <p><strong>FG Distance:</strong> (100 − yard line) + 17. <strong>Eff. Dist:</strong> Dist − (KR − 50) (max −6 / +8 yd shift).</p>
               <div class="grid grid-cols-3 gap-1 num">
-                <div class="surface-subtle px-2 py-1 text-center">≤29: <strong>97%</strong></div>
-                <div class="surface-subtle px-2 py-1 text-center">30–39: <strong>92%</strong></div>
-                <div class="surface-subtle px-2 py-1 text-center">40–49: <strong>83%</strong></div>
-                <div class="surface-subtle px-2 py-1 text-center">50–54: <strong>72%</strong></div>
-                <div class="surface-subtle px-2 py-1 text-center">55–59: <strong>57%</strong></div>
-                <div class="surface-subtle px-2 py-1 text-center">60+: <strong>38%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">≤27: <strong>97%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">28–37: <strong>92%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">38–42: <strong>85%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">43–47: <strong>77%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">48–50: <strong>68%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">51–53: <strong>58%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">54–56: <strong>45%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">57–59: <strong>30%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">60–62: <strong>15%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">63–65: <strong>5%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">66–67: <strong>1–3%</strong></div>
+                <div class="surface-subtle px-2 py-1 text-center">68+: <strong>0–1%</strong></div>
               </div>
               <ul class="space-y-1 list-disc pl-4">
+                <li><strong>Long Kick Caps:</strong> 66–67 yds max 1% (3% <strong>LG+</strong>) • 68–69 yds max 0% (1% <strong>LG+</strong>) • <strong>70+ yds = 0%</strong>.</li>
                 <li><strong>PAT Kick (d100):</strong> ≤ <strong>95</strong> (<strong>AC+</strong> 97, <strong>SH−</strong> 90).</li>
                 <li><strong>2-Pt Try (Opp 2):</strong> Run or Short Pass vs target (0 ticks).</li>
               </ul>
@@ -3301,11 +3347,11 @@
 
             <div class="surface-card p-4 space-y-2 text-xs">
               <h3 class="text-sm font-extrabold">Penalties (d10 on Natural Doubles 11–88)</h3>
-              <p style="color: var(--muted-foreground);">0 ticks • Replay down (unless Auto 1st or yardage earns 1st). <strong>OL FL−</strong> adds −5 to off penalties.</p>
+              <p style="color: var(--muted-foreground);">0 ticks • Standard NFL yardages (half-distance near goal lines). Replay down unless Auto 1st or yardage earns 1st. <strong>OL FL−</strong> flips d10=6 into False Start (Off −5).</p>
               <ul class="space-y-1 list-disc pl-4 num">
                 <li><strong>1–2:</strong> False Start (Off −5 yds)</li>
                 <li><strong>3–4:</strong> Offensive Holding (Off −10 yds)</li>
-                <li><strong>5:</strong> Shift / Delay of Game (Off −5 yds)</li>
+                <li><strong>5:</strong> Illegal Shift / Delay of Game (Off −5 yds)</li>
                 <li><strong>6–7:</strong> Offsides / Encroachment (Def +5 yds)</li>
                 <li><strong>8:</strong> Defensive Holding (Def +5 yds, Auto 1st)</li>
                 <li><strong>9:</strong> Roughness / Facemask (Def +15 yds, Auto 1st)</li>
@@ -3890,6 +3936,20 @@
       if (pSel) pSel.onchange = () => { state.selectedPlay = pSel.value; saveState(); render(); };
       const tDesc = document.getElementById("toggle-trait-desc");
       if (tDesc) tDesc.onchange = () => { state.showTraitEffects = tDesc.checked; saveState(); render(); };
+      const manDd = document.getElementById("man-dd");
+      if (manDd) {
+        manDd.oninput = () => {
+          const defTeam = state.teams[1 - state.off];
+          const sp = ddSpec(defTeam.dd);
+          if (sp.sides === 0) { manDd.value = "0"; return; }
+          const raw = manDd.value.trim();
+          if (raw === "" || raw === "-") return;
+          const v = parseInt(raw, 10);
+          if (isNaN(v) || v === 0) return;
+          const signed = sp.sign * clamp(Math.abs(v), 1, sp.sides);
+          if (String(signed) !== raw) manDd.value = String(signed);
+        };
+      }
 
       // Team Editor Inputs
       const t = state.teams[state.editingTeamIdx];

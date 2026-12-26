@@ -1,6 +1,6 @@
 // PIGSKIN PWA Service Worker — 100% Offline + Safe Versioned Updates
 // To push an update to installed phones later, simply bump CACHE_NAME below (e.g., v1 -> v2).
-const CACHE_NAME = "pigskin-pwa-v6";
+const CACHE_NAME = "pigskin-pwa-v7";
 
 const PRECACHE_ASSETS = [
   "./",
